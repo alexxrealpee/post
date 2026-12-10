@@ -53,6 +53,10 @@ input,select,textarea{border:1px solid var(--line);background:var(--panel);borde
 .key.t{border:0;background:none;font-size:14px;color:var(--mute)}
 .key:active{background:var(--soft)}
 .hint{font-size:13px;color:var(--mute)}
+.ownbtn{display:inline-flex;align-items:center;gap:10px;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:7px 18px 7px 7px;min-height:52px;font-weight:600;margin-bottom:28px;text-align:left}
+.ownbtn .av{width:38px;height:38px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;flex:none}
+.ownbtn .av svg{width:20px;height:20px}
+.ownbtn small{display:block;font-weight:400;color:var(--mute);font-size:12px}
 </style>
 <section class="login" id="login" aria-label="Ingreso"></section>
 
@@ -69,18 +73,20 @@ input,select,textarea{border:1px solid var(--line);background:var(--panel);borde
 .me span{font-size:14px;line-height:1.2}
 .me span small{display:block;font-size:11px;color:var(--mute)}
 .me span small.open{color:var(--ok)}
+body:not(.owner) .own{display:none!important}
+.me .rol{display:inline-block;background:var(--acc);color:#fff;font-size:10px;font-weight:600;border-radius:999px;padding:0 6px;margin-left:4px;vertical-align:1px}
 .me button{border:0;background:var(--soft);border-radius:999px;padding:6px 12px;min-height:34px;font-size:13px;font-weight:500}
 .me button.mebtn{display:flex;align-items:center;gap:8px;background:none;padding:0;text-align:left;font-size:inherit;font-weight:inherit}
 @media(max-width:700px){.top{padding:8px 12px;flex-wrap:nowrap;gap:8px}.top h1{font-size:16px}.top .seg,.top>.pill,.me button:not(.mebtn){display:none}.me{border:0;padding:0;background:none}}
 </style>
 <header class="top">
-  <h1>Mesas y pedidos<small>Pollo Crocante · demo</small></h1>
+  <h1>Mesas y pedidos<small id="bizname">Pollo Crocante · demo</small></h1>
   <div class="seg" id="floors"></div>
   <div class="grow"></div>
   <div class="me" id="me"></div>
-  <div class="seg"><button class="pill on" data-act="mode" data-m="atender">Atender</button><button class="pill" data-act="mode" data-m="editar">Editar plano</button></div>
-  <button class="pill" data-act="ratings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>Calificaciones</button>
-  <button class="pill" data-act="settings" aria-label="Ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  <div class="seg own"><button class="pill on" data-act="mode" data-m="atender">Atender</button><button class="pill" data-act="mode" data-m="editar">Editar plano</button></div>
+  <button class="pill own" data-act="ratings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>Calificaciones</button>
+  <button class="pill own" data-act="settings" aria-label="Panel del dueño"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </header>
 
 <style>
@@ -324,6 +330,21 @@ details.ln2 summary{cursor:pointer;color:var(--acc);font-weight:500}
 @media(max-width:400px){.drow{grid-template-columns:minmax(0,1fr) auto;}.ds{display:none}}
 .lg2{display:grid;grid-template-columns:1fr auto;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
 .lg2 span:last-child{white-space:nowrap;color:var(--mute)}
+.box.wide{width:min(780px,100%)}
+.tabs{display:flex;overflow-x:auto;max-width:100%;margin-bottom:14px;scrollbar-width:none}
+.tabs .pill{flex:none}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:12px}
+.kpis div{border:1px solid var(--line);border-radius:14px;padding:12px}
+.kpis span{display:block;font-size:13px;color:var(--mute)}
+.kpis b{display:block;font-size:24px;line-height:1.2}
+.kpis small{color:var(--mute);font-size:12px}
+.crow{display:grid;grid-template-columns:36px minmax(0,1fr) 120px auto auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.crow .av{width:36px;height:36px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-weight:600}
+.crow input{min-height:40px;padding:6px 10px}
+.crow .pill{min-height:40px;padding:6px 12px;font-size:14px}
+.lnk{border:0;background:none;color:var(--bad);font-weight:500;padding:8px 4px;min-height:40px}
+@media(max-width:600px){.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-radius:18px}.tabs .pill{justify-content:center;padding:6px 4px}}
+@media(max-width:600px){.crow{grid-template-columns:36px minmax(0,1fr) auto}.crow .av,.crow b,.crow .lnk{grid-row:1}.crow b{grid-column:2}.crow .lnk{grid-column:3}.crow input{grid-row:2;grid-column:1/3}.crow .pill{grid-row:2;grid-column:3}}
 .menu{display:grid;gap:8px}
 .menu .pill{justify-content:flex-start;min-height:54px;border-radius:16px;font-size:16px}
 @media(max-width:700px){.modal{place-items:end stretch;padding:0}.box{width:100%;border-radius:22px 22px 0 0;max-height:92dvh;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}.box.rate{min-height:100dvh;max-height:none;border-radius:0;display:flex;flex-direction:column;justify-content:center}.stars button{width:52px;height:52px}.big{font-size:34px}}
@@ -404,11 +425,13 @@ const DEF={
   m('postres','helado','Helado de vainilla',4900),m('postres','brownie','Brownie con helado',8900)],
  staff:{meseros:['Laura','Andrés']},
  users:[{name:'Alex',pin:'4321'},{name:'Angie',pin:'4321'},{name:'Diego',pin:'4321'}],
+ owner:{name:'Dueño',pin:'1234'},cfg:{nombre:'Pollo Crocante',base:100000,metodos:['Efectivo','Nequi','Daviplata','Tarjeta']},
  orders:{},seq:1,history:[]
 };
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!S.floors||!S.users)S=JSON.parse(JSON.stringify(DEF));
 if(!S.mig1){const p2=S.floors.find(f=>f.id==='p2');if(p2&&p2.name==='Piso 2 · Arriba'&&!p2.items.length&&!p2.bg&&S.floors.length===2)S.floors=S.floors.filter(f=>f!==p2);const p1=S.floors.find(f=>f.id==='p1');if(p1&&p1.name==='Piso 1 · Abajo')p1.name='Piso 1';S.mig1=1}
+S.owner=S.owner||{name:'Dueño',pin:'1234'};S.cfg=Object.assign({nombre:'Pollo Crocante',base:100000,metodos:['Efectivo','Nequi','Daviplata','Tarjeta']},S.cfg||{});
 S.shift=S.shift||null;S.shifts=S.shifts||[];S.logins=S.logins||[];S.handover=S.handover||null;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));return true}catch(e){return false}};
 const $=id=>document.getElementById(id);
@@ -420,7 +443,8 @@ const ini=s=>esc(String(s).trim().charAt(0).toUpperCase()||'?');
 let floor=S.floors[0].id,edit=false,sel=null,ot=null,cat='pollo',q='',openNote=null,pay=null,rate=null;
 let me=null;try{me=sessionStorage.getItem(KEY+'-me')}catch(e){}
 let view=(()=>{try{const v=localStorage.getItem(KEY+'-view');if(v)return v}catch(e){}return matchMedia('(max-width:700px)').matches?'lista':'plano'})();
-if(!S.users.some(u=>u.name===me))me=null;
+let role='cajero';try{role=sessionStorage.getItem(KEY+'-role')||'cajero'}catch(e){}
+if(role==='owner'?me!==S.owner.name:!S.users.some(u=>u.name===me))me=null;
 let pickU=null,pin='';
 const cur=()=>S.floors.find(f=>f.id===floor)||S.floors[0];
 const findItem=id=>{for(const f of S.floors){const it=f.items.find(i=>i.id===id);if(it)return it}};
@@ -437,22 +461,26 @@ let tt;const toast=t=>{const e=$('toast');e.textContent=t;e.classList.add('on');
 
 /* ---- ingreso con PIN ---- */
 const LOGO='<svg viewBox="0 0 120 90" aria-hidden="true"><rect width="120" height="90" rx="22" fill="#FBE3C4"/>'+IMG.presa2()+'</svg>';
+const OWN='\u0001dueno';
+const CROWN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 18h16M5 18 3.5 8l5 4L12 5l3.5 7 5-4L19 18"/></svg>';
 function renderLogin(err){
- const L=$('login');L.hidden=!!me;if(me)return;
- if(!pickU){L.innerHTML=`<div class="lg"><div class="brand">${LOGO}Pollo Crocante</div><h1>¿Quién está en caja?</h1><p class="mute">Elige tu usuario e ingresa tu PIN</p>
-  <div class="users">${S.users.map((u,i)=>`<button class="user" data-act="pick" data-i="${i}"><span class="av">${ini(u.name)}</span>${esc(u.name)}</button>`).join('')}</div>
-  <p class="hint">Demo: Alex, Angie y Diego · PIN 4321</p></div>`;return}
- L.innerHTML=`<div class="lg"><div class="brand">${LOGO}Pollo Crocante</div><h1>Hola, ${esc(pickU)}</h1><p class="mute">Ingresa tu PIN de 4 dígitos</p>
+ const L=$('login');L.hidden=!!me;if(me)return;const nm=esc(S.cfg.nombre);
+ if(!pickU){L.innerHTML=`<div class="lg"><button class="ownbtn" data-act="pickOwner"><span class="av">${CROWN}</span><span>Dueño del restaurante<small>Cajeros, PIN, base de caja y ajustes</small></span></button>
+  <div class="brand">${LOGO}${nm}</div><h1>¿Quién está en caja?</h1><p class="mute">Elige tu usuario e ingresa tu PIN</p>
+  ${S.users.length?`<div class="users">${S.users.map((u,i)=>`<button class="user" data-act="pick" data-i="${i}"><span class="av">${ini(u.name)}</span>${esc(u.name)}</button>`).join('')}</div>`:'<p class="mute" style="margin:22px 0">Todavía no hay cajeros. El dueño los crea desde su panel.</p>'}
+  <p class="hint">Demo: cajeros Alex, Angie y Diego con PIN 4321 · dueño con PIN 1234</p></div>`;return}
+ const isO=pickU===OWN,u=isO?S.owner:S.users.find(x=>x.name===pickU),demo=isO?(u.pin==='1234'?'1234':''):(u&&u.pin==='4321'?'4321':'');
+ L.innerHTML=`<div class="lg"><div class="brand">${LOGO}${nm}</div><h1>Hola, ${esc(isO?S.owner.name:pickU)}</h1><p class="mute">${isO?'Ingresa el PIN del dueño':'Ingresa tu PIN de 4 dígitos'}</p>
   <div class="dots ${err?'err':''}">${[0,1,2,3].map(i=>`<i class="${i<pin.length?'on':''}"></i>`).join('')}</div><div class="perr">${err?'PIN incorrecto, intenta de nuevo':''}</div>
   <div class="pad">${[1,2,3,4,5,6,7,8,9].map(d=>`<button class="key" data-act="key" data-k="${d}">${d}</button>`).join('')}<button class="key t" data-act="unpick">Cambiar</button><button class="key" data-act="key" data-k="0">0</button><button class="key t" data-act="key" data-k="del" aria-label="Borrar">Borrar</button></div>
-  <p class="hint">PIN de demo: 4321</p></div>`;
+  ${demo?`<p class="hint">PIN de demo: ${demo}</p>`:''}</div>`;
 }
 function pressKey(k){
  if(k==='del'){pin=pin.slice(0,-1);renderLogin();return}
  if(pin.length>=4)return;pin+=k;renderLogin();
- if(pin.length===4){const u=S.users.find(x=>x.name===pickU);
-  if(u&&u.pin===pin){me=u.name;const lg={id:uid(),user:me,in:Date.now(),out:null};S.logins.push(lg);save();
-   try{sessionStorage.setItem(KEY+'-me',me);sessionStorage.setItem(KEY+'-lg',lg.id)}catch(e){}
+ if(pin.length===4){const isO=pickU===OWN,u=isO?S.owner:S.users.find(x=>x.name===pickU);
+  if(u&&u.pin===pin){me=u.name;role=isO?'owner':'cajero';const lg={id:uid(),user:me,role,in:Date.now(),out:null};S.logins.push(lg);save();
+   try{sessionStorage.setItem(KEY+'-me',me);sessionStorage.setItem(KEY+'-role',role);sessionStorage.setItem(KEY+'-lg',lg.id)}catch(e){}
    pin='';pickU=null;renderLogin();renderAll();afterLogin()}
   else{pin='';setTimeout(()=>renderLogin(true),120)}}
 }
@@ -465,7 +493,8 @@ function renderTop(){
  {const sf=S.floors.length>1||edit;$('floors').style.display=sf?'':'none';$('floors2').style.display=sf?'':'none';$('rmfl').style.display=S.floors.length>1?'':'none'}
  $('views').innerHTML=edit?'':['lista','plano'].map(v=>`<button class="pill ${view===v?'on':''}" data-act="view" data-v="${v}" aria-label="${v==='lista'?'Ver en lista':'Ver plano'}">${v==='lista'?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/></svg><span class="vl">Lista</span>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="10" r="2.2"/><circle cx="15.5" cy="15" r="2.2"/><path d="M6 6.5h4"/></svg><span class="vl">Plano</span>'}</button>`).join('');
  $('views').style.display=edit?'none':'';document.body.classList.toggle('vlist',view==='lista'&&!edit);
- $('me').innerHTML=me?`<button class="mebtn" data-act="more"><span class="av">${ini(me)}</span><span><b>${esc(me)}</b>${st}</span></button><button data-act="caja">Caja</button><button data-act="logout">Salir</button>`:'';
+ document.body.classList.toggle('owner',!!me&&role==='owner');$('bizname').textContent=S.cfg.nombre+' · demo';
+ $('me').innerHTML=me?`<button class="mebtn" data-act="more"><span class="av">${ini(me)}</span><span><b>${esc(me)}</b>${role==='owner'&&me!=='Dueño'?'<span class="rol">Dueño</span>':''}${st}</span></button><button data-act="caja">Caja</button><button data-act="logout">Salir</button>`:'';
 }
 function chairs(it){
  const k=Math.max(0,Math.min(12,+it.seats||0));let h='';
@@ -614,6 +643,7 @@ const openModal=(h,cls='')=>{box.className='box '+cls;box.innerHTML=h;modal.clas
 const closeModal=()=>modal.classList.remove('open');
 /* ---- apertura, cierre, entrega y horarios ---- */
 function afterLogin(){
+ if(role==='owner'){stab='resumen';renderSettings();return}
  if(!S.shift){renderOpen();return}
  if(S.shift.user===me)toast('Tu caja sigue abierta desde '+hm(S.shift.openedAt));
  else toast('La caja la tiene '+S.shift.user+'. Puedes tomar pedidos.');
@@ -625,7 +655,9 @@ let D={o:{},c:{},h:{}},Dt={c:false,h:false};
 function counter(p){const c=D[p],row=([k,v])=>`<div class="drow"><span class="dv">${money(v)}</span><div class="qty"><button data-act="den" data-p="${p}" data-k="${k}" data-d="-1" aria-label="Uno menos de ${money(v)}">−</button><input class="dq" inputmode="numeric" autocomplete="off" data-den="${p}" data-k="${k}" value="${c[k]||''}" placeholder="0" aria-label="Cantidad de ${money(v)}"><button data-act="den" data-p="${p}" data-k="${k}" data-d="1" aria-label="Uno más de ${money(v)}">+</button></div><span class="ds" id="${p}-${k}">${c[k]?money(c[k]*v):''}</span></div>`;
  return `<div class="den"><div class="dh2">Billetes</div>${DEN.filter(d=>d[0][0]==='b').map(row).join('')}<div class="dh2">Monedas</div>${DEN.filter(d=>d[0][0]==='m').map(row).join('')}<div class="dtot"><span>Total</span><b id="${p}-tot">${money(sumC(c))}</b></div></div>`}
 function denUpd(p,k){const v=DEN.find(d=>d[0]===k)[1],c=D[p],s=$(p+'-'+k);if(s)s.textContent=c[k]?money(c[k]*v):'';const t=$(p+'-tot');if(t)t.textContent=money(sumC(c));
- if(p==='c'){Dt.c=true;closeDiff()}if(p==='h')Dt.h=true}
+ if(p==='c'){Dt.c=true;closeDiff()}if(p==='h')Dt.h=true;if(p==='o')baseDiff()}
+function baseDiff(){const el=$('obdiff');if(!el)return;const t=sumC(D.o),d=t-S.cfg.base;el.className='rlab '+(d>=0?'pos':'neg');
+ el.textContent=!t?'':d===0?'Coincide con la base asignada':d>0?'Sobran '+money(d)+' sobre la base asignada':'Faltan '+money(-d)+' para la base asignada'}
 function renderOpen(){
  const ho=S.handover&&S.handover.to===me?S.handover:null,other=S.handover&&!ho?S.handover:null,g=ho||other;
  D.o=g&&g.count?{...g.count}:{};
@@ -633,9 +665,11 @@ function renderOpen(){
  ${ho?`<div class="who"><span class="av">${ini(ho.from)}</span><span>${esc(ho.from)} te entregó la caja con <b>${money(ho.amount)}</b> a las ${hm(ho.at)}</span></div>`:''}
  ${other?`<p class="mute" style="font-size:14px">${esc(other.from)} dejó ${money(other.amount)} para ${esc(other.to)}. Si abres tú, esa entrega queda registrada como recibida por ti.</p>`:''}
  ${g&&g.count?'<p class="mute" style="font-size:13px;margin:0 0 8px">Ya vienen cargados los billetes y monedas que te entregaron. Cuéntalos y corrige si algo no coincide.</p>':''}
+ ${g?'':`<div class="who"><span>Base asignada por el dueño: <b>${money(S.cfg.base)}</b></span></div>`}
  <div class="fld" style="margin-bottom:6px">${g?'Cuenta lo que recibiste: billetes y monedas':'Base inicial: cuenta los billetes y monedas de la caja'}</div>
- ${counter('o')}
+ ${counter('o')}${g?'':'<div id="obdiff" class="rlab"></div>'}
  <div class="act"><button class="pill ghost" data-act="closeModal">Ahora no</button><button class="pill pri" data-act="doOpen">Abrir caja</button></div>`);
+ baseDiff();
 }
 let closeTo=null;
 function closeDiff(){
@@ -678,11 +712,11 @@ document.addEventListener('input',e=>{const p=e.target.dataset&&e.target.dataset
  D[p][k]=n;if(e.target.value!==''&&String(n)!==e.target.value)e.target.value=n||'';denUpd(p,k)});
 function renderPay(){
  const o=S.orders[ot];
- if(!S.shift){openModal(`<div class="hd"><h3>La caja está cerrada</h3><button class="x" data-act="closeModal" aria-label="Cerrar">✕</button></div><p class="mute">Abre la caja con la base inicial para poder cobrar.</p><div class="act"><button class="pill" data-act="closeModal">Volver</button><button class="pill pri" data-act="openCaja">Abrir caja</button></div>`);return}
+ if(!S.shift){openModal(`<div class="hd"><h3>La caja está cerrada</h3><button class="x" data-act="closeModal" aria-label="Cerrar">✕</button></div><p class="mute">${role==='owner'?'Un cajero debe entrar con su PIN y abrir la caja para poder cobrar.':'Abre la caja con la base inicial para poder cobrar.'}</p><div class="act"><button class="pill" data-act="closeModal">Volver</button><button class="pill pri" data-act="openCaja">Abrir caja</button></div>`);return}
  if(S.shift.user!==me){openModal(`<div class="hd"><h3>La caja la tiene ${esc(S.shift.user)}</h3><button class="x" data-act="closeModal" aria-label="Cerrar">✕</button></div><p class="mute">Solo ${esc(S.shift.user)} puede cobrar. Para cobrar tú, ${esc(S.shift.user)} debe cerrar su caja y entregártela desde «Caja».</p><div class="act"><button class="pill" data-act="closeModal">Entendido</button></div>`);return}
  openModal(`<div class="hd"><div><h3>Cobrar · ${esc(place(findItem(ot)))}</h3><span class="mute">Factura #${String(o.no).padStart(4,'0')} · atendió ${esc(o.mesero)}</span></div><button class="x" data-act="closeModal" aria-label="Cerrar">✕</button></div>
  <div class="big">${money(total(o))}</div>
- <div class="fld">Método de pago<div class="opts" style="margin:4px 0 0">${['Efectivo','Nequi','Daviplata','Tarjeta'].map(t=>`<button class="pill ${pay.met===t?'on':''}" data-act="met" data-v="${t}">${t}</button>`).join('')}</div></div>
+ <div class="fld">Método de pago<div class="opts" style="margin:4px 0 0">${S.cfg.metodos.map(t=>`<button class="pill ${pay.met===t?'on':''}" data-act="met" data-v="${t}">${t}</button>`).join('')}</div></div>
  <div class="who"><span class="av">${ini(me)}</span><span>Cobra en caja: <b>${esc(me)}</b></span></div>
  <div class="act"><button class="pill" data-act="closeModal">Volver</button><button class="pill pri" data-act="paid">Confirmar pago</button></div>`);
 }
@@ -711,17 +745,35 @@ function renderRatings(){
  <h4>Últimos comentarios</h4>${R.filter(h=>h.comment).slice(-8).reverse().map(h=>`<div class="cm"><span class="s">${'★'.repeat(h.rating)}</span> <b>${esc(h.cajero)}</b> <span class="mute">· ${h.caja?'en caja':'mesa '+esc(h.mesa)} · ${new Date(h.at).toLocaleString('es-CO',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</span><br>${esc(h.comment)}</div>`).join('')||'<p class="mute" style="font-size:14px">Todavía no hay comentarios. Aparecen cuando un cliente califica después de pagar.</p>'}
  <div class="act" style="margin-top:16px"><button class="pill ghost" data-act="reset">Borrar ventas, cierres y calificaciones del demo</button></div>`);
 }
-let stab='equipo';
+let stab='resumen';
 function pisosHTML(){return `<h4>Pisos del local</h4><p class="mute" style="font-size:13px;margin:0 0 6px">Agrega todos los pisos que tenga el restaurante y ponles el nombre que quieras. Las mesas de cada piso se ubican en «Editar plano».</p>${S.floors.map(f=>{const k=f.items.filter(i=>i.type==='mesa').length;return `<div class="urow"><input data-floor="${f.id}" value="${esc(f.name)}" aria-label="Nombre del piso"><span class="mute">${k} ${k===1?'mesa':'mesas'}</span><button data-act="rmFloor" data-f="${f.id}" aria-label="Quitar piso" style="width:auto;padding:0 10px;color:var(--bad);font-weight:500">Quitar</button></div>`}).join('')}<div class="act" style="margin-top:12px;justify-content:flex-start"><button class="pill pri" data-act="addFloor">+ Agregar piso</button></div>`}
+document.addEventListener('input',e=>{const t=e.target;
+ if(t.id==='cfgBase'){S.cfg.base=num(t.value);save();const f=$('cfgBaseF');if(f)f.textContent=money(S.cfg.base)}
+ if(t.id==='cfgName'){const v=t.value.trim().slice(0,40);if(v){S.cfg.nombre=v;save();renderTop()}}});
 document.addEventListener('input',e=>{const id=e.target.dataset&&e.target.dataset.floor;if(!id)return;const f=S.floors.find(x=>x.id===id);if(!f)return;const v=e.target.value.trim().slice(0,30);if(v){f.name=v;save();renderTop()}});
 function renderSettings(){
- openModal(`<div class="hd"><h3>Ajustes</h3><button class="x" data-act="closeModal" aria-label="Cerrar">✕</button></div>
- <div class="seg" style="display:inline-flex;margin-bottom:14px"><button class="pill ${stab==='equipo'?'on':''}" data-act="stab" data-v="equipo">Equipo</button><button class="pill ${stab==='carta'?'on':''}" data-act="stab" data-v="carta">Carta</button><button class="pill ${stab==='pisos'?'on':''}" data-act="stab" data-v="pisos">Pisos</button></div>
- ${stab==='pisos'?pisosHTML():stab==='equipo'?`<h4>Usuarios de caja</h4><p class="mute" style="font-size:13px;margin:0 0 6px">Cada uno entra con su PIN y queda a cargo de la caja.</p>${S.users.map((u,i)=>`<div class="urow"><span>${esc(u.name)}</span><span class="mute">PIN ••••</span><button data-act="rmUser" data-i="${i}" aria-label="Quitar">✕</button></div>`).join('')}
- <div class="addrow u" style="margin-top:8px"><input id="nuN" placeholder="Nombre"><input id="nuP" inputmode="numeric" maxlength="4" placeholder="PIN"><button class="pill" data-act="addUser">Agregar</button></div>
- <h4>Meseros</h4><div class="chips">${S.staff.meseros.map((n,i)=>`<span class="chip">${esc(n)}<button data-act="rmStaff" data-i="${i}" aria-label="Quitar">✕</button></span>`).join('')}</div><div class="addrow"><input id="add-meseros" placeholder="Nombre"><button class="pill" data-act="addStaff">Agregar</button></div>`:
- CATS.map(([k,t])=>`<h4>${t}</h4>${S.menu.filter(p=>p.cat===k).map(p=>`<div class="mrow"><span class="th">${pic(p)}</span><span>${esc(p.name)}</span><span>${money(p.price)}</span><label>${p.photo?'Cambiar':'Foto'}<input type="file" accept="image/*" data-photo="${p.id}" hidden></label><button data-act="rmProd" data-p="${p.id}" aria-label="Quitar">✕</button></div>`).join('')||'<p class="mute" style="font-size:14px">Sin productos</p>'}`).join('')+
- `<h4>Agregar producto</h4><form class="addp" id="addp"><input name="name" placeholder="Nombre" required><select name="cat">${CATS.map(([k,t])=>`<option value="${k}">${t}</option>`).join('')}</select><input name="price" type="number" inputmode="numeric" min="0" step="100" placeholder="Precio" required><input name="desc" placeholder="Descripción corta (opcional)"><button class="pill pri">Agregar a la carta</button></form><p class="mute" style="font-size:13px">Después de agregarlo, usa «Foto» para ponerle la imagen real del producto.</p>`}`);
+ const T=[['resumen','Resumen'],['cajeros','Cajeros'],['caja','Caja'],['carta','Carta'],['pisos','Pisos'],['restaurante','Restaurante']];
+ const d0=new Date();d0.setHours(0,0,0,0);const H=S.history.filter(h=>h.at>=d0.getTime()),R=H.filter(h=>h.rating),sh=S.shift;let body='';
+ if(stab==='resumen'){const tot=H.reduce((a,h)=>a+h.total,0),avg=R.length?R.reduce((a,h)=>a+h.rating,0)/R.length:0,open=Object.values(S.orders).filter(o=>o.lines.length).length;
+  body=`<div class="kpis"><div><span>Ventas de hoy</span><b>${money(tot)}</b><small>${H.length} ${H.length===1?'cobro':'cobros'}</small></div><div><span>Mesas con pedido</span><b>${open}</b><small>ahora mismo</small></div><div><span>Calificación de hoy</span><b>${R.length?avg.toFixed(1).replace('.',',')+' ★':'—'}</b><small>${R.length} ${R.length===1?'opinión':'opiniones'}</small></div></div>
+  <div class="who"><span>${sh?`Caja abierta por <b>${esc(sh.user)}</b> desde ${hm(sh.openedAt)} · base ${money(sh.base)}`:'La caja está <b>cerrada</b>'}${S.handover?` · ${esc(S.handover.from)} dejó ${money(S.handover.amount)} para ${esc(S.handover.to)}`:''}</span></div>
+  <div class="menu"><button class="pill" data-act="caja">Caja, turnos y horarios de ingreso</button><button class="pill" data-act="ratings">Calificaciones de los cajeros</button><button class="pill" data-act="ownPlano">Organizar el plano del salón</button><button class="pill" data-act="closeModal">Ver el salón</button></div>`}
+ else if(stab==='cajeros'){body=`<h4>Cajeros</h4><p class="mute" style="font-size:13px;margin:0 0 6px">Cada cajero entra con su PIN de 4 números, abre y cierra caja, y lo que cobra queda a su nombre.</p>
+  ${S.users.map((u,i)=>`<div class="crow"><span class="av">${ini(u.name)}</span><b>${esc(u.name)}</b><input data-pin="${i}" inputmode="numeric" maxlength="4" placeholder="Nuevo PIN" aria-label="Nuevo PIN de ${esc(u.name)}"><button class="pill" data-act="setPin" data-i="${i}">Cambiar PIN</button><button class="lnk" data-act="rmUser" data-i="${i}">Quitar</button></div>`).join('')||'<p class="mute">Aún no hay cajeros.</p>'}
+  <h4>Crear cajero</h4><div class="addrow u"><input id="nuN" placeholder="Nombre"><input id="nuP" inputmode="numeric" maxlength="4" placeholder="PIN"><button class="pill pri" data-act="addUser">Crear</button></div>
+  <h4>Meseros</h4><div class="chips">${S.staff.meseros.map((n,i)=>`<span class="chip">${esc(n)}<button data-act="rmStaff" data-i="${i}" aria-label="Quitar">✕</button></span>`).join('')}</div><div class="addrow"><input id="add-meseros" placeholder="Nombre"><button class="pill" data-act="addStaff">Agregar</button></div>`}
+ else if(stab==='caja'){body=`<h4>Base de la caja</h4><p class="mute" style="font-size:13px;margin:0 0 6px">Dinero con el que debe arrancar la caja. Al abrir, el cajero cuenta billetes y monedas y el sistema le dice si coincide con esta base.</p>
+  <input id="cfgBase" class="money" inputmode="numeric" autocomplete="off" value="${S.cfg.base}"><p class="mute" style="font-size:13px;margin:4px 0 0">Base: <b id="cfgBaseF">${money(S.cfg.base)}</b></p>
+  <h4>Métodos de pago que acepta el restaurante</h4><div class="opts">${METODOS.map(m=>`<button class="pill ${S.cfg.metodos.includes(m)?'on':''}" data-act="togMet" data-v="${m}">${m}</button>`).join('')}</div>
+  <p class="mute" style="font-size:13px">Solo los métodos marcados aparecen al cobrar.</p>`}
+ else if(stab==='restaurante'){body=`<h4>Nombre del restaurante</h4><input id="cfgName" value="${esc(S.cfg.nombre)}" maxlength="40">
+  <h4>PIN del dueño</h4><div class="addrow"><input id="ownPin" inputmode="numeric" maxlength="4" placeholder="Nuevo PIN de 4 números"><button class="pill" data-act="setOwnPin">Cambiar</button></div>
+  <h4>Datos del demo</h4><div class="act" style="justify-content:flex-start"><button class="pill ghost" data-act="reset">Borrar ventas, cierres y calificaciones</button></div>`}
+ else if(stab==='pisos')body=pisosHTML();
+ else body=CATS.map(([k,t])=>`<h4>${t}</h4>${S.menu.filter(p=>p.cat===k).map(p=>`<div class="mrow"><span class="th">${pic(p)}</span><span>${esc(p.name)}</span><span>${money(p.price)}</span><label>${p.photo?'Cambiar':'Foto'}<input type="file" accept="image/*" data-photo="${p.id}" hidden></label><button data-act="rmProd" data-p="${p.id}" aria-label="Quitar">✕</button></div>`).join('')||'<p class="mute" style="font-size:14px">Sin productos</p>'}`).join('')+
+  `<h4>Agregar producto</h4><form class="addp" id="addp"><input name="name" placeholder="Nombre" required><select name="cat">${CATS.map(([k,t])=>`<option value="${k}">${t}</option>`).join('')}</select><input name="price" type="number" inputmode="numeric" min="0" step="100" placeholder="Precio" required><input name="desc" placeholder="Descripción corta (opcional)"><button class="pill pri">Agregar a la carta</button></form><p class="mute" style="font-size:13px">Después de agregarlo, usa «Foto» para ponerle la imagen real del producto.</p>`;
+ openModal(`<div class="hd"><div><h3>Panel del dueño</h3><span class="mute">${esc(S.cfg.nombre)}</span></div><button class="x" data-act="closeModal" aria-label="Cerrar">✕</button></div>
+ <div class="seg tabs">${T.map(([k,t])=>`<button class="pill ${stab===k?'on':''}" data-act="stab" data-v="${k}">${t}</button>`).join('')}</div>${body}`,'wide');
 }
 const DEFIMG={pollo:'presa',combos:'combo',adicionales:'papas',bebidas:'gaseosa',postres:'helado'};
 document.addEventListener('submit',e=>{
@@ -736,17 +788,17 @@ const A={
  pick:b=>{pickU=S.users[+b.dataset.i].name;pin='';renderLogin()},
  unpick:()=>{pickU=null;pin='';renderLogin()},
  key:b=>pressKey(b.dataset.k),
- logout:()=>{if(ot)closeOrder();closeModal();
+ logout:()=>{if(ot)closeOrder();closeModal();if(edit)A.mode(document.querySelector('[data-act=mode][data-m=atender]'));
   let lid=null;try{lid=sessionStorage.getItem(KEY+'-lg')}catch(e){}
   const lg=S.logins.find(l=>l.id===lid)||[...S.logins].reverse().find(l=>l.user===me&&!l.out);if(lg&&!lg.out)lg.out=Date.now();
   const kept=S.shift&&S.shift.user===me;save();
-  me=null;try{sessionStorage.removeItem(KEY+'-me');sessionStorage.removeItem(KEY+'-lg')}catch(e){}renderTop();renderLogin();
+  me=null;role='cajero';try{sessionStorage.removeItem(KEY+'-me');sessionStorage.removeItem(KEY+'-role');sessionStorage.removeItem(KEY+'-lg')}catch(e){}renderTop();renderLogin();
   if(kept)toast('Saliste; tu caja sigue abierta')},
  caja:()=>renderCaja(),
- openCaja:()=>renderOpen(),
+ openCaja:()=>{if(role==='owner'){toast('La caja la abre un cajero con su PIN');return}renderOpen()},
  doOpen:()=>{if(S.shift){toast('La caja ya está abierta');closeModal();return}
   const base=sumC(D.o),ho=S.handover;
-  S.shift={id:uid(),user:me,openedAt:Date.now(),base,baseCount:{...D.o},from:ho?ho.from:null,expected:ho?ho.amount:null};
+  S.shift={id:uid(),user:me,openedAt:Date.now(),base,assigned:S.cfg.base,baseCount:{...D.o},from:ho?ho.from:null,expected:ho?ho.amount:null};
   S.handover=null;save();closeModal();renderTop();
   toast(ho&&base!==ho.amount?`Caja abierta · recibiste ${money(base)} de ${money(ho.amount)} entregados`:'Caja abierta con '+money(base))},
  den:b=>{const p=b.dataset.p,k=b.dataset.k;D[p][k]=Math.max(0,(D[p][k]||0)+ +b.dataset.d);const i=document.querySelector(`[data-den="${p}"][data-k="${k}"]`);if(i)i.value=D[p][k]||'';denUpd(p,k)},
@@ -787,8 +839,8 @@ const A={
   if(!it){toast('Agrega la caja en «Editar plano»');return}closeModal();openOrder(it.id)},
  toggleTk:()=>{if(!matchMedia('(max-width:700px)').matches)return;$('drawer').classList.toggle('tkopen');renderTicket();$('tk').scrollTop=0},
  more:()=>{const sh=S.shift;openModal(`<div class="hd"><div><h3>${esc(me)}</h3><span class="mute">${!sh?'Caja cerrada':sh.user===me?'Caja abierta desde '+hm(sh.openedAt):'Caja de '+esc(sh.user)}</span></div><button class="x" data-act="closeModal" aria-label="Cerrar">✕</button></div>
-  <div class="menu"><button class="pill" data-act="caja">Caja y turnos</button><button class="pill" data-act="ratings">Calificaciones</button><button class="pill" data-act="settings">Ajustes: equipo, carta y pisos</button><button class="pill" data-act="modeT">${edit?'Volver a atender':'Editar plano'}</button><button class="pill" data-act="logout">Salir</button></div>`)},
- modeT:()=>{closeModal();A.mode(document.querySelector(`[data-act=mode][data-m="${edit?'atender':'editar'}"]`))},
+  <div class="menu">${role==='owner'?'<button class="pill" data-act="settings">Panel del dueño</button>':''}<button class="pill" data-act="caja">Caja y turnos</button>${role==='owner'?`<button class="pill" data-act="ratings">Calificaciones</button><button class="pill" data-act="modeT">${edit?'Volver a atender':'Editar plano'}</button>`:''}<button class="pill" data-act="logout">Salir</button></div>`)},
+ modeT:()=>{if(role!=='owner'){toast('El plano lo organiza el dueño');return}closeModal();A.mode(document.querySelector(`[data-act=mode][data-m="${edit?'atender':'editar'}"]`))},
  add:b=>{const f=cur(),t=b.dataset.t,id=uid();
   if(t==='mesa'){const nums=S.floors.flatMap(f=>f.items).filter(i=>i.type==='mesa').map(i=>parseInt(i.label)||0);
    f.items.push({id,type:'mesa',shape:b.dataset.s,label:String(Math.max(0,...nums)+1),seats:b.dataset.s==='long'?6:4,x:50,y:50})}
@@ -804,7 +856,7 @@ const A={
   if(!o.lines.length)o.at=null;save();renderList();renderTicket()},
  note:b=>{const i=+b.dataset.i;openNote=openNote===i?null:i;renderTicket();const inp=document.querySelector(`[data-note="${i}"]`);if(inp)inp.focus()},
  send:()=>{const o=S.orders[ot];o.lines.forEach(l=>l.sent=l.qty);save();renderTicket();toast('Pedido enviado a cocina')},
- cobrar:()=>{pay={met:'Efectivo'};renderPay()},
+ cobrar:()=>{pay={met:S.cfg.metodos[0]||'Efectivo'};renderPay()},
  met:b=>{pay.met=b.dataset.v;renderPay()},
  paid:()=>{const o=S.orders[ot],it=findItem(ot);
   const h={id:uid(),shift:S.shift.id,no:o.no,mesa:it.label,caja:it.type==='caja',piso:cur().name,mesero:o.mesero,cajero:me,metodo:pay.met,total:total(o),lines:o.lines.map(l=>({n:l.name,q:l.qty,p:l.price})),at:Date.now(),rating:0,tags:[],comment:''};
@@ -815,17 +867,24 @@ const A={
  tag:b=>{const t=b.dataset.v;rate.tags=rate.tags.includes(t)?rate.tags.filter(x=>x!==t):[...rate.tags,t];rate.c=$('rcom').value;renderRate()},
  sendRate:()=>{const h=S.history.find(x=>x.id===rate.id);h.rating=rate.v;h.tags=rate.tags;h.comment=$('rcom').value.trim().slice(0,300);save();closeModal();rate=null;toast('¡Gracias por calificar!')},
  skipRate:()=>{closeModal();rate=null;toast('Mesa liberada')},
- ratings:renderRatings,
+ ratings:()=>{if(role!=='owner'){toast('Las calificaciones las ve el dueño');return}renderRatings()},
  reset:b=>{if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Toca otra vez para confirmar';b.style.color='var(--bad)';return}
-  S.history=[];S.shifts=[];S.shift=null;S.handover=null;S.logins=S.logins.filter(l=>!l.out);save();renderRatings();renderTop();toast('Datos del demo borrados')},
- settings:()=>renderSettings(),
+  S.history=[];S.shifts=[];S.shift=null;S.handover=null;S.logins=S.logins.filter(l=>!l.out);save();if($('cfgName'))renderSettings();else renderRatings();renderTop();toast('Datos del demo borrados')},
+ settings:()=>{if(role!=='owner'){toast('Solo el dueño puede cambiar la configuración');return}renderSettings()},
+ pickOwner:()=>{pickU=OWN;pin='';renderLogin()},
+ setPin:b=>{const i=+b.dataset.i,inp=document.querySelector(`[data-pin="${i}"]`),v=inp.value.trim();if(!/^\d{4}$/.test(v)){toast('El PIN debe tener 4 números');return}S.users[i].pin=v;save();inp.value='';toast('PIN de '+S.users[i].name+' actualizado')},
+ setOwnPin:()=>{const v=$('ownPin').value.trim();if(!/^\d{4}$/.test(v)){toast('El PIN debe tener 4 números');return}S.owner.pin=v;save();$('ownPin').value='';toast('PIN del dueño actualizado')},
+ togMet:b=>{const m=b.dataset.v,on=S.cfg.metodos.includes(m);if(on&&S.cfg.metodos.length<=1){toast('Debe quedar al menos un método de pago');return}
+  S.cfg.metodos=on?S.cfg.metodos.filter(x=>x!==m):METODOS.filter(x=>x===m||S.cfg.metodos.includes(x));save();renderSettings()},
+ ownPlano:()=>{closeModal();if(!edit)A.mode(document.querySelector('[data-act=mode][data-m=editar]'))},
  stab:b=>{stab=b.dataset.v;renderSettings()},
  addUser:()=>{const nm=$('nuN').value.trim().slice(0,30),p=$('nuP').value.trim();
   if(!nm){toast('Escribe el nombre');return}if(!/^\d{4}$/.test(p)){toast('El PIN debe tener 4 números');return}
   if(S.users.some(u=>u.name.toLowerCase()===nm.toLowerCase())){toast('Ese usuario ya existe');return}
   S.users.push({name:nm,pin:p});save();renderSettings();toast('Usuario agregado')},
  rmUser:b=>{const u=S.users[+b.dataset.i];if(S.users.length<=1){toast('Debe quedar al menos un usuario');return}
-  if(u.name===me){toast('No puedes quitar el usuario con el que entraste');return}S.users.splice(+b.dataset.i,1);save();renderSettings()},
+  if(u.name===me){toast('No puedes quitar el usuario con el que entraste');return}if(S.shift&&S.shift.user===u.name){toast(u.name+' tiene la caja abierta');return}
+  if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Toca otra vez';return}S.users.splice(+b.dataset.i,1);save();renderSettings()},
  addStaff:()=>{const v=$('add-meseros').value.trim().slice(0,30);if(!v)return;S.staff.meseros.push(v);save();renderSettings()},
  rmStaff:b=>{if(S.staff.meseros.length<=1){toast('Debe quedar al menos un mesero');return}S.staff.meseros.splice(+b.dataset.i,1);save();renderSettings()},
  rmProd:b=>{S.menu=S.menu.filter(p=>p.id!==b.dataset.p);save();renderSettings()},

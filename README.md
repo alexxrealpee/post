@@ -2,6 +2,16 @@
 
 Demo de un sistema de toma de pedidos para restaurante, pensado para probarlo en el local antes de integrarlo a RYYCO. Viene cargado con un restaurante de pollo de ejemplo, **«Pollo Crocante»** (nombre ficticio).
 
+## Dueño del restaurante
+
+Arriba de la pantalla de ingreso está **Dueño del restaurante** (PIN de demo **1234**). El dueño no maneja caja: configura el negocio desde su **Panel del dueño**:
+
+- **Resumen:** ventas de hoy, mesas con pedido, calificación del día y estado de la caja.
+- **Cajeros:** crea el perfil de cada cajero con su PIN, le cambia el PIN o lo quita. También los meseros.
+- **Caja:** la base con la que debe arrancar la caja (al abrir, el cajero cuenta billetes y monedas y el sistema le dice si coincide) y los métodos de pago que se aceptan.
+- **Carta, Pisos y plano del salón**, y **Restaurante** (nombre, PIN del dueño, borrar datos del demo).
+- Solo el dueño ve calificaciones, ajustes y la edición del plano; los cajeros atienden, cobran y abren o cierran caja.
+
 ## Ingreso de demo
 
 Cada usuario entra con su PIN y queda a cargo de la caja: lo que cobre y las calificaciones que reciba quedan a su nombre.
@@ -12,7 +22,7 @@ Cada usuario entra con su PIN y queda a cargo de la caja: lo que cobre y las cal
 | Angie   | 4321 |
 | Diego   | 4321 |
 
-Los usuarios y PIN se cambian en **Ajustes → Equipo**.
+Los cajeros y sus PIN los crea y cambia el dueño en **Panel del dueño → Cajeros**.
 
 ## Apertura, cierre y entrega de caja
 
