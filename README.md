@@ -14,6 +14,14 @@ Cada usuario entra con su PIN y queda a cargo de la caja: lo que cobre y las cal
 
 Los usuarios y PIN se cambian en **Ajustes → Equipo**.
 
+## Apertura, cierre y entrega de caja
+
+- **Abrir caja.** Al entrar, si la caja está cerrada, se abre con la base inicial en efectivo. Solo quien abrió la caja puede cobrar; los demás pueden tomar pedidos.
+- **Cerrar caja.** Desde el botón «Caja»: muestra la base, las ventas por método de pago (Efectivo, Nequi, Daviplata, Tarjeta), el total y el efectivo que debe haber. Se escribe el efectivo contado y el sistema dice si cuadra, sobra o falta.
+- **Entregar el turno.** Al cerrar se elige a quién se entrega la caja (por ejemplo, Alex le entrega $ 95.000 a Angie). Cuando Angie entra, ve la entrega, confirma cuánto recibió y abre su caja con esa base.
+- **Horario de ingreso.** Cada ingreso y salida queda registrado con la hora y el tiempo en turno.
+- En «Caja» se ven la caja abierta, los últimos cierres y entregas, y el horario de ingreso.
+
 ## Qué hace
 
 - **Plano del local por pisos.** Piso 1 (abajo) con mesas, sillas, caja, cocina, baño, entrada y escalera. Piso 2 (arriba) listo para agregarle mesas.

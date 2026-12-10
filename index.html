@@ -66,7 +66,9 @@ input,select,textarea{border:1px solid var(--line);background:var(--panel);borde
 .seg .pill.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .me{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:4px 4px 4px 6px;background:var(--panel)}
 .me .av{width:32px;height:32px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-weight:600;font-size:14px}
-.me span{font-size:14px}
+.me span{font-size:14px;line-height:1.2}
+.me span small{display:block;font-size:11px;color:var(--mute)}
+.me span small.open{color:var(--ok)}
 .me button{border:0;background:var(--soft);border-radius:999px;padding:6px 12px;min-height:34px;font-size:13px;font-weight:500}
 </style>
 <header class="top">
@@ -242,6 +244,18 @@ h4{margin:16px 0 6px;font-size:15px}
 .addp{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-top:10px}
 .addp input[name=desc]{grid-column:1/-1}
 .addp button{grid-column:1/-1;justify-content:center}
+.sum{border:1px solid var(--line);border-radius:14px;overflow:hidden;margin:8px 0 14px}
+.sum div{display:flex;justify-content:space-between;gap:10px;padding:9px 12px;border-top:1px solid var(--line);font-size:15px}
+.sum div:first-child{border-top:0}
+.sum b{white-space:nowrap}
+.sum .tt{background:var(--soft);font-weight:600}
+input.money{font-size:24px;font-weight:700;min-height:52px}
+.pos{color:var(--ok)}.neg{color:var(--bad)}
+.shc{border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:8px;font-size:14px}
+.shc b{font-size:15px}
+.shc .ln2{color:var(--mute);margin-top:2px}
+.lg2{display:grid;grid-template-columns:1fr auto;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.lg2 span:last-child{white-space:nowrap;color:var(--mute)}
 .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:14px;font-weight:500;opacity:0;transition:.2s;z-index:90;pointer-events:none;white-space:nowrap}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 </style>
@@ -323,6 +337,7 @@ const DEF={
 };
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!S.floors||!S.users)S=JSON.parse(JSON.stringify(DEF));
+S.shift=S.shift||null;S.shifts=S.shifts||[];S.logins=S.logins||[];S.handover=S.handover||null;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));return true}catch(e){return false}};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -337,6 +352,13 @@ let pickU=null,pin='';
 const cur=()=>S.floors.find(f=>f.id===floor)||S.floors[0];
 const findItem=id=>{for(const f of S.floors){const it=f.items.find(i=>i.id===id);if(it)return it}};
 const total=o=>o?o.lines.reduce((a,l)=>a+l.price*l.qty,0):0;
+const hm=t=>new Date(t).toLocaleTimeString('es-CO',{hour:'numeric',minute:'2-digit'});
+const dhm=t=>new Date(t).toLocaleString('es-CO',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
+const dur=ms=>{const x=Math.max(0,Math.round(ms/60000));return x<60?x+' min':Math.floor(x/60)+' h '+(x%60)+' min'};
+const num=v=>Math.max(0,parseInt(String(v).replace(/\D/g,''),10)||0);
+const METODOS=['Efectivo','Nequi','Daviplata','Tarjeta'];
+function shiftSum(sh){const H=S.history.filter(h=>h.shift===sh.id),by={};H.forEach(h=>by[h.metodo]=(by[h.metodo]||0)+h.total);
+ return {H,by,ventas:H.reduce((a,h)=>a+h.total,0),esperado:sh.base+(by.Efectivo||0)}}
 let tt;const toast=t=>{const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),1800)};
 
 /* ---- ingreso con PIN ---- */
@@ -355,13 +377,16 @@ function pressKey(k){
  if(k==='del'){pin=pin.slice(0,-1);renderLogin();return}
  if(pin.length>=4)return;pin+=k;renderLogin();
  if(pin.length===4){const u=S.users.find(x=>x.name===pickU);
-  if(u&&u.pin===pin){me=u.name;try{sessionStorage.setItem(KEY+'-me',me)}catch(e){}pin='';pickU=null;renderLogin();renderAll();toast('Caja abierta por '+me)}
+  if(u&&u.pin===pin){me=u.name;const lg={id:uid(),user:me,in:Date.now(),out:null};S.logins.push(lg);save();
+   try{sessionStorage.setItem(KEY+'-me',me);sessionStorage.setItem(KEY+'-lg',lg.id)}catch(e){}
+   pin='';pickU=null;renderLogin();renderAll();afterLogin()}
   else{pin='';setTimeout(()=>renderLogin(true),120)}}
 }
 
 function renderTop(){
  $('floors').innerHTML=S.floors.map(f=>`<button class="pill ${f.id===floor?'on':''}" data-act="floor" data-f="${f.id}">${esc(f.name)}</button>`).join('');
- $('me').innerHTML=me?`<span class="av">${ini(me)}</span><span>Caja: <b>${esc(me)}</b></span><button data-act="logout">Salir</button>`:'';
+ const sh=S.shift,st=!sh?'<small>Caja cerrada</small>':sh.user===me?`<small class="open">Caja abierta · ${hm(sh.openedAt)}</small>`:`<small>Caja de ${esc(sh.user)}</small>`;
+ $('me').innerHTML=me?`<span class="av">${ini(me)}</span><span><b>${esc(me)}</b>${st}</span><button data-act="caja">Caja</button><button data-act="logout">Salir</button>`:'';
 }
 function chairs(it){
  const k=Math.max(0,Math.min(12,+it.seats||0));let h='';
@@ -491,8 +516,64 @@ document.addEventListener('change',e=>{
 const modal=$('modal'),box=$('box');
 const openModal=(h,cls='')=>{box.className='box '+cls;box.innerHTML=h;modal.classList.add('open')};
 const closeModal=()=>modal.classList.remove('open');
+/* ---- apertura, cierre, entrega y horarios ---- */
+function afterLogin(){
+ if(!S.shift){renderOpen();return}
+ if(S.shift.user===me)toast('Tu caja sigue abierta desde '+hm(S.shift.openedAt));
+ else toast('La caja la tiene '+S.shift.user+'. Puedes tomar pedidos.');
+}
+function renderOpen(){
+ const ho=S.handover&&S.handover.to===me?S.handover:null,other=S.handover&&!ho?S.handover:null;
+ openModal(`<div class="hd"><div><h3>Abrir caja</h3><span class="mute">${esc(me)} · ${hm(Date.now())}</span></div><button class="x" data-act="closeModal" aria-label="Cerrar">✕</button></div>
+ ${ho?`<div class="who"><span class="av">${ini(ho.from)}</span><span>${esc(ho.from)} te entregó la caja con <b>${money(ho.amount)}</b> a las ${hm(ho.at)}</span></div>`:''}
+ ${other?`<p class="mute" style="font-size:14px">${esc(other.from)} dejó ${money(other.amount)} para ${esc(other.to)}. Si abres tú, esa entrega queda registrada como recibida por ti.</p>`:''}
+ <label class="fld">${ho||other?'¿Cuánto dinero recibiste?':'Base inicial en efectivo'}<input id="obase" class="money" inputmode="numeric" autocomplete="off" value="${ho||other?(ho||other).amount:''}" placeholder="0"></label>
+ <div class="act"><button class="pill ghost" data-act="closeModal">Ahora no</button><button class="pill pri" data-act="doOpen">Abrir caja</button></div>`);
+ setTimeout(()=>{const i=$('obase');if(i)i.focus()},50);
+}
+let closeTo=null,cdraft={c:'',h:''};
+function closeDiff(){
+ const el=$('cdiff');if(!el||!S.shift)return;const s=shiftSum(S.shift);
+ if(cdraft.c===''){el.textContent='';el.className='rlab';return}
+ const d=num(cdraft.c)-s.esperado;el.className='rlab '+(d===0?'pos':d>0?'pos':'neg');
+ el.textContent=d===0?'Cuadra exacto':d>0?'Sobrante: '+money(d):'Faltante: '+money(-d);
+ const h=$('handamt');if(h&&cdraft.h==='')h.value=num(cdraft.c)||'';
+}
+function renderClose(){
+ const sh=S.shift,s=shiftSum(sh),others=S.users.map(u=>u.name).filter(n=>n!==me);
+ openModal(`<div class="hd"><div><h3>Cerrar caja</h3><span class="mute">${esc(me)} · abrió ${hm(sh.openedAt)} · ${dur(Date.now()-sh.openedAt)}</span></div><button class="x" data-act="closeModal" aria-label="Cerrar">✕</button></div>
+ <div class="sum"><div><span>Base inicial${sh.from?' (recibida de '+esc(sh.from)+')':''}</span><b>${money(sh.base)}</b></div>
+ ${METODOS.map(x=>`<div><span>Ventas ${x}</span><b>${money(s.by[x]||0)}</b></div>`).join('')}
+ <div class="tt"><span>Total ventas · ${s.H.length} ${s.H.length===1?'cobro':'cobros'}</span><b>${money(s.ventas)}</b></div>
+ <div class="tt"><span>Efectivo que debe haber</span><b>${money(s.esperado)}</b></div></div>
+ <label class="fld">Efectivo contado en caja<input id="ccount" class="money" inputmode="numeric" autocomplete="off" value="${esc(cdraft.c)}" placeholder="0"></label>
+ <div id="cdiff" class="rlab"></div>
+ <div class="fld">¿A quién le entregas la caja?<div class="opts" style="margin:4px 0 0"><button class="pill ${closeTo===null?'on':''}" data-act="closeTo" data-v="">Nadie · cierre del día</button>${others.map(n=>`<button class="pill ${closeTo===n?'on':''}" data-act="closeTo" data-v="${esc(n)}">${esc(n)}</button>`).join('')}</div></div>
+ ${closeTo?`<label class="fld">Dinero que le entregas a ${esc(closeTo)}<input id="handamt" class="money" inputmode="numeric" autocomplete="off" value="${esc(cdraft.h!==''?cdraft.h:cdraft.c)}" placeholder="0"></label>`:''}
+ <div class="act"><button class="pill" data-act="closeModal">Volver</button><button class="pill pri" data-act="doClose">${closeTo?'Cerrar y entregar':'Cerrar caja'}</button></div>`);
+ closeDiff();
+}
+function renderCaja(){
+ const sh=S.shift,s=sh&&shiftSum(sh),ho=S.handover;
+ const shc=x=>{const d=x.diff;return `<div class="shc"><b>${esc(x.user)}</b> · ${dhm(x.openedAt)} – ${hm(x.closedAt)} <span class="mute">(${dur(x.closedAt-x.openedAt)})</span>
+  <div class="ln2">Base ${money(x.base)}${x.from?' recibida de '+esc(x.from):''} · Ventas ${money(x.ventas)} · Debía haber ${money(x.esperado)} · Contado ${money(x.counted)}</div>
+  <div class="${d===0?'pos':d>0?'pos':'neg'}" style="font-weight:600;margin-top:2px">${d===0?'Cuadró exacto':d>0?'Sobrante '+money(d):'Faltante '+money(-d)}</div>
+  <div class="ln2">${x.handedTo?'Entregó '+money(x.handedAmount)+' a '+esc(x.handedTo):'Cierre del día'}</div></div>`};
+ openModal(`<div class="hd"><div><h3>Caja y turnos</h3><span class="mute">Apertura, cierre, entregas y horarios</span></div><button class="x" data-act="closeModal" aria-label="Cerrar">✕</button></div>
+ ${sh?`<div class="who"><span class="av">${ini(sh.user)}</span><span>Abierta por <b>${esc(sh.user)}</b> desde ${hm(sh.openedAt)} · base ${money(sh.base)} · ventas ${money(s.ventas)}</span></div>
+  ${sh.user===me?'<div class="act" style="margin-bottom:8px"><button class="pill pri" data-act="openClose">Cerrar caja o entregar turno</button></div>':`<p class="mute" style="font-size:14px">Solo ${esc(sh.user)} puede cerrarla o entregártela.</p>`}`
+ :`<div class="who"><span>La caja está <b>cerrada</b>${ho?` · ${esc(ho.from)} dejó ${money(ho.amount)} para ${esc(ho.to)}`:''}</span></div><div class="act" style="margin-bottom:8px"><button class="pill pri" data-act="openCaja">Abrir caja</button></div>`}
+ <h4>Cierres y entregas</h4>${S.shifts.slice(-10).reverse().map(shc).join('')||'<p class="mute" style="font-size:14px">Aún no hay cierres.</p>'}
+ <h4>Horario de ingreso</h4>${S.logins.slice(-20).reverse().map(l=>`<div class="lg2"><span><b>${esc(l.user)}</b> · entró ${dhm(l.in)}</span><span>${l.out?'salió '+hm(l.out)+' · '+dur(l.out-l.in):'en turno'}</span></div>`).join('')||'<p class="mute" style="font-size:14px">Sin registros.</p>'}`);
+}
+document.addEventListener('input',e=>{
+ if(e.target.id==='ccount'){cdraft.c=e.target.value.replace(/\D/g,'');closeDiff()}
+ if(e.target.id==='handamt')cdraft.h=e.target.value.replace(/\D/g,'');
+});
 function renderPay(){
  const o=S.orders[ot];
+ if(!S.shift){openModal(`<div class="hd"><h3>La caja está cerrada</h3><button class="x" data-act="closeModal" aria-label="Cerrar">✕</button></div><p class="mute">Abre la caja con la base inicial para poder cobrar.</p><div class="act"><button class="pill" data-act="closeModal">Volver</button><button class="pill pri" data-act="openCaja">Abrir caja</button></div>`);return}
+ if(S.shift.user!==me){openModal(`<div class="hd"><h3>La caja la tiene ${esc(S.shift.user)}</h3><button class="x" data-act="closeModal" aria-label="Cerrar">✕</button></div><p class="mute">Solo ${esc(S.shift.user)} puede cobrar. Para cobrar tú, ${esc(S.shift.user)} debe cerrar su caja y entregártela desde «Caja».</p><div class="act"><button class="pill" data-act="closeModal">Entendido</button></div>`);return}
  openModal(`<div class="hd"><div><h3>Cobrar mesa ${esc(findItem(ot).label)}</h3><span class="mute">Factura #${String(o.no).padStart(4,'0')} · atendió ${esc(o.mesero)}</span></div><button class="x" data-act="closeModal" aria-label="Cerrar">✕</button></div>
  <div class="big">${money(total(o))}</div>
  <div class="fld">Método de pago<div class="opts" style="margin:4px 0 0">${['Efectivo','Nequi','Daviplata','Tarjeta'].map(t=>`<button class="pill ${pay.met===t?'on':''}" data-act="met" data-v="${t}">${t}</button>`).join('')}</div></div>
@@ -522,7 +603,7 @@ function renderRatings(){
  ${Object.keys(tags).length?`<h4>Lo que más dicen</h4><div class="chips">${Object.entries(tags).sort((a,b)=>b[1]-a[1]).map(([t,k])=>`<span class="chip" style="padding-right:12px">${esc(t)} · ${k}</span>`).join('')}</div>`:''}
  ${Object.keys(mes).length?`<h4>Mesas cobradas por mesero</h4><div class="chips">${Object.entries(mes).map(([t,k])=>`<span class="chip" style="padding-right:12px">${esc(t)} · ${k}</span>`).join('')}</div>`:''}
  <h4>Últimos comentarios</h4>${R.filter(h=>h.comment).slice(-8).reverse().map(h=>`<div class="cm"><span class="s">${'★'.repeat(h.rating)}</span> <b>${esc(h.cajero)}</b> <span class="mute">· mesa ${esc(h.mesa)} · ${new Date(h.at).toLocaleString('es-CO',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</span><br>${esc(h.comment)}</div>`).join('')||'<p class="mute" style="font-size:14px">Todavía no hay comentarios. Aparecen cuando un cliente califica después de pagar.</p>'}
- <div class="act" style="margin-top:16px"><button class="pill ghost" data-act="reset">Borrar ventas y calificaciones del demo</button></div>`);
+ <div class="act" style="margin-top:16px"><button class="pill ghost" data-act="reset">Borrar ventas, cierres y calificaciones del demo</button></div>`);
 }
 let stab='equipo';
 function renderSettings(){
@@ -547,7 +628,28 @@ const A={
  pick:b=>{pickU=S.users[+b.dataset.i].name;pin='';renderLogin()},
  unpick:()=>{pickU=null;pin='';renderLogin()},
  key:b=>pressKey(b.dataset.k),
- logout:()=>{if(ot)closeOrder();closeModal();me=null;try{sessionStorage.removeItem(KEY+'-me')}catch(e){}renderTop();renderLogin()},
+ logout:()=>{if(ot)closeOrder();closeModal();
+  let lid=null;try{lid=sessionStorage.getItem(KEY+'-lg')}catch(e){}
+  const lg=S.logins.find(l=>l.id===lid)||[...S.logins].reverse().find(l=>l.user===me&&!l.out);if(lg&&!lg.out)lg.out=Date.now();
+  const kept=S.shift&&S.shift.user===me;save();
+  me=null;try{sessionStorage.removeItem(KEY+'-me');sessionStorage.removeItem(KEY+'-lg')}catch(e){}renderTop();renderLogin();
+  if(kept)toast('Saliste; tu caja sigue abierta')},
+ caja:()=>renderCaja(),
+ openCaja:()=>renderOpen(),
+ doOpen:()=>{if(S.shift){toast('La caja ya está abierta');closeModal();return}
+  const base=num($('obase').value),ho=S.handover;
+  S.shift={id:uid(),user:me,openedAt:Date.now(),base,from:ho?ho.from:null,expected:ho?ho.amount:null};
+  S.handover=null;save();closeModal();renderTop();
+  toast(ho&&base!==ho.amount?`Caja abierta · recibiste ${money(base)} de ${money(ho.amount)} entregados`:'Caja abierta con '+money(base))},
+ openClose:()=>{closeTo=null;cdraft={c:'',h:''};renderClose()},
+ closeTo:b=>{closeTo=b.dataset.v||null;renderClose();const i=$('ccount');if(i&&cdraft.c==='')i.focus()},
+ doClose:()=>{const sh=S.shift;if(!sh||sh.user!==me)return;
+  if(cdraft.c===''){toast('Escribe el efectivo contado');$('ccount').focus();return}
+  const s=shiftSum(sh),counted=num(cdraft.c),hand=closeTo?num(cdraft.h!==''?cdraft.h:cdraft.c):0;
+  if(closeTo&&hand>counted){toast('No puedes entregar más de lo contado');return}
+  S.shifts.push({...sh,closedAt:Date.now(),ventas:s.ventas,by:s.by,cobros:s.H.length,esperado:s.esperado,counted,diff:counted-s.esperado,handedTo:closeTo,handedAmount:hand});
+  S.shift=null;S.handover=closeTo?{from:me,to:closeTo,amount:hand,at:Date.now()}:null;save();
+  const msg=closeTo?`Caja cerrada. Entregaste ${money(hand)} a ${closeTo}`:'Caja cerrada';A.logout();toast(msg)},
  floor:b=>{floor=b.dataset.f;sel=null;renderAll()},
  mode:b=>{edit=b.dataset.m==='editar';document.body.classList.toggle('editing',edit);sel=null;
   b.parentNode.querySelectorAll('.pill').forEach(x=>x.classList.toggle('on',x===b));
@@ -570,7 +672,7 @@ const A={
  cobrar:()=>{pay={met:'Efectivo'};renderPay()},
  met:b=>{pay.met=b.dataset.v;renderPay()},
  paid:()=>{const o=S.orders[ot],it=findItem(ot);
-  const h={id:uid(),no:o.no,mesa:it.label,piso:cur().name,mesero:o.mesero,cajero:me,metodo:pay.met,total:total(o),lines:o.lines.map(l=>({n:l.name,q:l.qty,p:l.price})),at:Date.now(),rating:0,tags:[],comment:''};
+  const h={id:uid(),shift:S.shift.id,no:o.no,mesa:it.label,piso:cur().name,mesero:o.mesero,cajero:me,metodo:pay.met,total:total(o),lines:o.lines.map(l=>({n:l.name,q:l.qty,p:l.price})),at:Date.now(),rating:0,tags:[],comment:''};
   S.history.push(h);delete S.orders[ot];save();
   ot=null;$('drawer').classList.remove('open');$('scrim').classList.remove('open');renderPlan();
   rate={id:h.id,v:0,tags:[],c:''};renderRate()},
@@ -580,7 +682,7 @@ const A={
  skipRate:()=>{closeModal();rate=null;toast('Mesa liberada')},
  ratings:renderRatings,
  reset:b=>{if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Toca otra vez para confirmar';b.style.color='var(--bad)';return}
-  S.history=[];save();renderRatings();toast('Datos del demo borrados')},
+  S.history=[];S.shifts=[];S.shift=null;S.handover=null;S.logins=S.logins.filter(l=>!l.out);save();renderRatings();renderTop();toast('Datos del demo borrados')},
  settings:()=>renderSettings(),
  stab:b=>{stab=b.dataset.v;renderSettings()},
  addUser:()=>{const nm=$('nuN').value.trim().slice(0,30),p=$('nuP').value.trim();
