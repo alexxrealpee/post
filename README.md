@@ -32,6 +32,12 @@ Los usuarios y PIN se cambian en **Ajustes → Equipo**.
 - **Cobrar.** Método de pago (Efectivo, Nequi, Daviplata, Tarjeta); cobra el usuario que ingresó.
 - **Calificar la atención en caja.** Después de pagar, el cliente califica de 1 a 5 estrellas, con etiquetas rápidas y comentario. «Calificaciones» muestra promedio, cobros y ventas por usuario de caja.
 
+## En el celular
+
+- Las mesas salen en tarjetas grandes (Lista) o en el plano ajustado a la pantalla (Plano).
+- Barra de abajo: Mesas, Pedido caja, Turno y Más (calificaciones, ajustes, editar plano, salir).
+- En el pedido, la carta ocupa la pantalla; «Ver pedido» muestra lo que lleva la mesa, con Enviar a cocina y Cobrar siempre a mano.
+
 ## Cómo probarlo
 
 Abrir `index.html` en el navegador (celular, tablet o computador). No necesita instalación ni servidor.

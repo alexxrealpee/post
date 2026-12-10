@@ -70,6 +70,8 @@ input,select,textarea{border:1px solid var(--line);background:var(--panel);borde
 .me span small{display:block;font-size:11px;color:var(--mute)}
 .me span small.open{color:var(--ok)}
 .me button{border:0;background:var(--soft);border-radius:999px;padding:6px 12px;min-height:34px;font-size:13px;font-weight:500}
+.me button.mebtn{display:flex;align-items:center;gap:8px;background:none;padding:0;text-align:left;font-size:inherit;font-weight:inherit}
+@media(max-width:700px){.top{padding:8px 12px;flex-wrap:nowrap;gap:8px}.top h1{font-size:16px}.top .seg,.top>.pill,.me button:not(.mebtn){display:none}.me{border:0;padding:0;background:none}}
 </style>
 <header class="top">
   <h1>Mesas y pedidos<small>Pollo Crocante · demo</small></h1>
@@ -91,8 +93,8 @@ body.editing .insp{display:flex}
 .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:0 0 10px}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:50%;border:1.5px solid var(--ink);vertical-align:-1px;margin-right:6px}
 .legend i.b{background:var(--ink)}
-.planwrap{overflow:auto;border-radius:20px;border:1px solid var(--line);background:var(--panel)}
-.plan{position:relative;aspect-ratio:16/11;min-width:600px;background-color:var(--panel);background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:32px 32px;background-position:center;touch-action:pan-x pan-y}
+.planwrap{overflow:hidden;border-radius:20px;border:1px solid var(--line);background:var(--panel)}
+.plan{position:relative;aspect-ratio:16/11;transform-origin:0 0;background-color:var(--panel);background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:32px 32px;background-position:center;touch-action:pan-x pan-y}
 body.editing .plan{touch-action:none}
 .plan.hasbg{background-size:cover;background-repeat:no-repeat}
 .plan.hasbg::before{content:"";position:absolute;inset:0;background:var(--panel);opacity:.35;pointer-events:none}
@@ -126,6 +128,33 @@ body:not(.editing) .it.caja:hover{border-color:var(--acc)}
 .it.caja.busy{background:var(--ink);color:var(--bg)}
 .it.caja.busy small{color:var(--bg);opacity:.8}
 .sample{font-size:13px;color:var(--mute);margin:10px 2px 0}
+.bar{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;margin-bottom:12px}
+.bar .seg .pill{min-height:40px}
+@media(min-width:701px){#floors2{display:none}}
+.tlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.tc{position:relative;border:1.5px solid var(--line);background:var(--panel);border-radius:18px;padding:14px;min-height:108px;text-align:left;display:flex;flex-direction:column;gap:2px}
+.tc:active{transform:scale(.98)}
+.tc b{font-size:30px;line-height:1.05;font-weight:700}
+.tc .lb,.tc .st{font-size:14px;color:var(--mute)}
+.tc em{font-style:normal;font-size:18px;font-weight:700;margin-top:auto}
+.tc.busy{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tc.busy .lb,.tc.busy .st{color:var(--bg);opacity:.75}
+.tc .tm2{position:absolute;top:12px;right:12px;background:var(--acc);color:#fff;font-size:12px;font-weight:600;border-radius:999px;padding:1px 8px}
+.tc.cj{grid-column:1/-1;flex-direction:row;align-items:center;min-height:76px;gap:12px;border-color:var(--ink)}
+.tc.cj b{font-size:18px}
+.tc.cj .tx{flex:1;display:flex;flex-direction:column}
+.tc.cj em{margin:0}
+.tc .ic{width:46px;height:46px;border-radius:14px;background:var(--soft);color:var(--ink);display:grid;place-items:center;flex:none}
+.tc .ic svg{width:24px;height:24px}
+body.vlist .planwrap,body.vlist .legend{display:none}
+body:not(.vlist) .tlist{display:none}
+.bnav{display:none}
+@media(max-width:700px){main{padding:12px 12px 100px}.legend{display:none}.bar{flex-wrap:nowrap}.bar .seg{flex:1}.bar .seg .pill{flex:1;justify-content:center}.bar #views{flex:none}.bar #views .pill{padding:6px 12px}.fp,.vl{display:none}
+.bnav{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;left:0;right:0;bottom:0;z-index:25;background:var(--panel);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+.bnav button{border:0;background:none;display:grid;justify-items:center;gap:3px;font-size:12px;font-weight:500;color:var(--mute);padding:6px 0;min-height:54px}
+.bnav button svg{width:24px;height:24px}
+.bnav button.on{color:var(--ink);font-weight:600}
+.bnav button.cta span{background:var(--acc);color:#fff;border-radius:999px;padding:2px 14px;display:grid;place-items:center}}
 </style>
 <main>
   <div class="edbar">
@@ -141,8 +170,10 @@ body:not(.editing) .it.caja:hover{border-color:var(--acc)}
     <button class="pill ghost" data-act="nobg" id="nobg">Quitar foto</button>
   </div>
   <div class="insp" id="insp"></div>
+  <div class="bar"><div class="seg" id="floors2"></div><div class="seg" id="views"></div></div>
   <div class="legend" id="legend"><span><i></i>Libre</span><span><i class="b"></i>Con pedido</span><span>Toca una mesa o la caja para tomar el pedido</span></div>
-  <div class="planwrap"><div class="plan" id="plan"></div></div>
+  <div class="tlist" id="tlist"></div>
+  <div class="planwrap" id="pw"><div class="plan" id="plan"></div></div>
   <p class="sample">«Pollo Crocante» es un restaurante de ejemplo: plano, carta, ilustraciones y equipo son de demo. Cambia todo en «Editar plano» y en Ajustes; se guarda en este dispositivo.</p>
 </main>
 
@@ -196,8 +227,27 @@ body:not(.editing) .it.caja:hover{border-color:var(--acc)}
 .df{padding:10px 14px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center}
 .df .tot{font-size:22px;font-weight:700;white-space:nowrap}
 .df .tot small{display:block;font-size:12px;color:var(--mute);font-weight:500}
-@media(max-width:600px){.plist{grid-template-columns:repeat(2,minmax(0,1fr))}.df{grid-template-columns:1fr 1fr}.df .tot{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline}.df .pill{justify-content:center}}
+.df .tot{border:0;background:none;padding:0;text-align:left;color:inherit;cursor:default}
+.tot .vp{display:none}
+@media(max-width:700px){.dh{padding:8px 10px}.dh h2{font-size:18px}
+.mn{padding:8px 10px 4px}.mn input{min-height:42px;padding:8px 12px}
+.plist{grid-template-columns:repeat(2,minmax(0,1fr));padding:4px 10px 10px}
+.ph{aspect-ratio:16/10}.prod small{-webkit-line-clamp:1}
+.drinks{padding:6px 10px 8px}
+.tk{display:none;padding:6px 14px 0}
+.drawer.tkopen .tk{display:block;flex:1;max-height:none}
+.drawer.tkopen .plist,.drawer.tkopen .mn,.drawer.tkopen .drinks{display:none}
+.df{grid-template-columns:1fr 1fr;padding:8px 10px calc(10px + env(safe-area-inset-bottom))}
+.df .tot{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;background:var(--soft);border-radius:14px;padding:10px 14px;cursor:pointer;font-size:20px}
+.df .tot .vp{display:inline;font-size:14px;font-weight:600;color:var(--acc)}
+.df .pill{justify-content:center}}
 </style>
+<nav class="bnav" aria-label="Navegación">
+  <button class="on" data-act="navMesas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Mesas</button>
+  <button class="cta" data-act="cajaOrder"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg></span>Pedido caja</button>
+  <button data-act="caja"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>Turno</button>
+  <button data-act="more"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>Más</button>
+</nav>
 <div class="scrim" id="scrim" data-act="closeOrder"></div>
 <aside class="drawer" id="drawer" aria-label="Pedido de la mesa"></aside>
 
@@ -261,6 +311,9 @@ input.money{font-size:24px;font-weight:700;min-height:52px}
 .shc .ln2{color:var(--mute);margin-top:2px}
 .lg2{display:grid;grid-template-columns:1fr auto;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
 .lg2 span:last-child{white-space:nowrap;color:var(--mute)}
+.menu{display:grid;gap:8px}
+.menu .pill{justify-content:flex-start;min-height:54px;border-radius:16px;font-size:16px}
+@media(max-width:700px){.modal{place-items:end stretch;padding:0}.box{width:100%;border-radius:22px 22px 0 0;max-height:92dvh;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}.box.rate{min-height:100dvh;max-height:none;border-radius:0;display:flex;flex-direction:column;justify-content:center}.stars button{width:52px;height:52px}.big{font-size:34px}}
 .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:14px;font-weight:500;opacity:0;transition:.2s;z-index:90;pointer-events:none;white-space:nowrap}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 </style>
@@ -352,6 +405,7 @@ const uid=()=>Math.random().toString(36).slice(2,9);
 const ini=s=>esc(String(s).trim().charAt(0).toUpperCase()||'?');
 let floor=S.floors[0].id,edit=false,sel=null,ot=null,cat='pollo',q='',openNote=null,pay=null,rate=null;
 let me=null;try{me=sessionStorage.getItem(KEY+'-me')}catch(e){}
+let view=(()=>{try{const v=localStorage.getItem(KEY+'-view');if(v)return v}catch(e){}return matchMedia('(max-width:700px)').matches?'lista':'plano'})();
 if(!S.users.some(u=>u.name===me))me=null;
 let pickU=null,pin='';
 const cur=()=>S.floors.find(f=>f.id===floor)||S.floors[0];
@@ -390,9 +444,13 @@ function pressKey(k){
 }
 
 function renderTop(){
- $('floors').innerHTML=S.floors.map(f=>`<button class="pill ${f.id===floor?'on':''}" data-act="floor" data-f="${f.id}">${esc(f.name)}</button>`).join('');
+ const fl=n=>{n=String(n);const i=n.indexOf(' · ');return i>0?`<span class="fp">${esc(n.slice(0,i+3))}</span>${esc(n.slice(i+3))}`:esc(n)};
+ $('floors').innerHTML=S.floors.map(f=>`<button class="pill ${f.id===floor?'on':''}" data-act="floor" data-f="${f.id}">${fl(f.name)}</button>`).join('');
  const sh=S.shift,st=!sh?'<small>Caja cerrada</small>':sh.user===me?`<small class="open">Caja abierta · ${hm(sh.openedAt)}</small>`:`<small>Caja de ${esc(sh.user)}</small>`;
- $('me').innerHTML=me?`<span class="av">${ini(me)}</span><span><b>${esc(me)}</b>${st}</span><button data-act="caja">Caja</button><button data-act="logout">Salir</button>`:'';
+ $('floors2').innerHTML=$('floors').innerHTML;
+ $('views').innerHTML=edit?'':['lista','plano'].map(v=>`<button class="pill ${view===v?'on':''}" data-act="view" data-v="${v}" aria-label="${v==='lista'?'Ver en lista':'Ver plano'}">${v==='lista'?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/></svg><span class="vl">Lista</span>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="10" r="2.2"/><circle cx="15.5" cy="15" r="2.2"/><path d="M6 6.5h4"/></svg><span class="vl">Plano</span>'}</button>`).join('');
+ $('views').style.display=edit?'none':'';document.body.classList.toggle('vlist',view==='lista'&&!edit);
+ $('me').innerHTML=me?`<button class="mebtn" data-act="more"><span class="av">${ini(me)}</span><span><b>${esc(me)}</b>${st}</span></button><button data-act="caja">Caja</button><button data-act="logout">Salir</button>`:'';
 }
 function chairs(it){
  const k=Math.max(0,Math.min(12,+it.seats||0));let h='';
@@ -415,13 +473,29 @@ function renderPlan(){
   return `<button class="it mesa ${it.shape} ${busy?'busy':''} ${sel===it.id?'sel':''}" data-id="${it.id}" style="${pos}" aria-label="Mesa ${esc(it.label)}">${chairs(it)}<span class="tb">${busy&&mins!==null?`<span class="tm">${mins} min</span>`:''}<b>${esc(it.label)}</b><small>${busy?money(total(o)):it.seats+' puestos'}</small></span></button>`;
  }).join('')+(f.items.length?'':`<div class="empty"><b>Este piso aún no tiene mesas</b>${edit?'Agrégalas con los botones de arriba o sube una foto del piso.':'Pasa a «Editar plano» para ubicarlas.'}</div>`);
 }
+const BAG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>';
+function renderTables(){
+ const f=cur(),now=Date.now(),cj=f.items.find(i=>i.type==='caja');
+ const ms=f.items.filter(i=>i.type==='mesa').sort((a,b)=>(parseInt(a.label)||0)-(parseInt(b.label)||0)||String(a.label).localeCompare(String(b.label)));
+ const card=it=>{const o=S.orders[it.id],busy=o&&o.lines.length,mins=busy&&o.at?Math.floor((now-o.at)/60000):0,k=busy?o.lines.reduce((a,l)=>a+l.qty,0):0;
+  return `<button class="tc ${busy?'busy':''}" data-act="openT" data-id="${it.id}">${busy?`<span class="tm2">${mins} min</span>`:''}<span class="lb">Mesa</span><b>${esc(it.label)}</b><span class="st">${busy?k+(k===1?' producto':' productos'):'Libre · '+it.seats+' puestos'}</span>${busy?`<em>${money(total(o))}</em>`:''}</button>`};
+ let h='';
+ if(cj){const o=S.orders[cj.id],busy=o&&o.lines.length;
+  h+=`<button class="tc cj ${busy?'busy':''}" data-act="openT" data-id="${cj.id}"><span class="ic">${BAG}</span><span class="tx"><b>Pedido en caja</b><span class="st">${busy?'Pedido abierto':'Para llevar o mostrador'}</span></span>${busy?`<em>${money(total(o))}</em>`:''}</button>`}
+ h+=ms.map(card).join('');
+ $('tlist').innerHTML=h||'<p class="mute">Este piso aún no tiene mesas. Agrégalas en «Editar plano».</p>';
+}
+function fitPlan(){const pw=$('pw'),pl=$('plan'),w=pw.clientWidth;if(!w)return;
+ if(w<640){const s=w/640;pl.style.width='640px';pl.style.transform=`scale(${s})`;pw.style.height=(440*s)+'px'}
+ else{pl.style.width='';pl.style.transform='';pw.style.height=''}}
 function renderInsp(){
  const el=$('insp');const it=sel&&findItem(sel);
  if(!it){el.innerHTML=`<span class="mute" style="font-size:14px">Arrastra cada mesa al lugar donde está en el local. Toca una para cambiar su número, puestos o forma.</span>`;return}
  el.innerHTML=it.type==='mesa'?`<label>Mesa número<input id="iL" value="${esc(it.label)}"></label><label>Puestos<input id="iS" type="number" min="1" max="12" inputmode="numeric" value="${it.seats}"></label><label>Forma<select id="iF">${[['round','Redonda'],['square','Cuadrada'],['long','Larga']].map(([v,t])=>`<option value="${v}" ${it.shape===v?'selected':''}>${t}</option>`).join('')}</select></label><button class="pill" data-act="del">Quitar</button>`
  :`<label>Nombre<input id="iL" value="${esc(it.label)}"></label><button class="pill" data-act="del">Quitar</button>`;
 }
-function renderAll(){renderTop();renderPlan();if(edit)renderInsp()}
+function renderAll(){renderTop();renderPlan();renderTables();fitPlan();if(edit)renderInsp()}
+try{new ResizeObserver(()=>fitPlan()).observe($('pw'))}catch(e){}
 
 /* ---- plano: arrastrar ---- */
 let drag=null;const plan=$('plan');
@@ -460,13 +534,13 @@ $('bgfile').addEventListener('change',e=>{
 
 /* ---- comanda ---- */
 function openOrder(id){
- ot=id;q='';cat='pollo';openNote=null;
+ ot=id;$('drawer').classList.remove('tkopen');q='';cat='pollo';openNote=null;
  if(!S.orders[id])S.orders[id]={no:null,mesero:S.staff.meseros[0]||'',lines:[],at:null};
  renderOrder();$('drawer').classList.add('open');$('scrim').classList.add('open');
 }
 function closeOrder(){
  const o=S.orders[ot];if(o&&!o.lines.length)delete S.orders[ot];
- ot=null;save();$('drawer').classList.remove('open');$('scrim').classList.remove('open');renderPlan();
+ ot=null;save();$('drawer').classList.remove('open','tkopen');$('scrim').classList.remove('open');renderPlan();renderTables();
 }
 function prodCard(p,o){const l=o.lines.find(x=>x.pid===p.id);
  return `<button class="prod ${l?'in':''}" data-act="addp" data-p="${p.id}"><span class="ph">${pic(p)}</span>${l?`<span class="q">× ${l.qty}</span>`:''}<b>${esc(p.name)}</b>${p.desc?`<small>${esc(p.desc)}</small>`:''}<span class="pr">${money(p.price)}</span></button>`}
@@ -483,7 +557,7 @@ function renderTicket(){
  $('drinkrow').innerHTML=S.menu.filter(p=>p.cat==='bebidas').map(p=>{const l=o.lines.find(x=>x.pid===p.id);return `<button class="pill ${l?'on':''}" data-act="addp" data-p="${p.id}"><span class="ti">${pic(p)}</span>${esc(p.name)} <small>${l?'× '+l.qty:money(p.price)}</small></button>`}).join('');
  $('tk').innerHTML=o.lines.length?o.lines.map((l,i)=>`<div class="ln"><div class="qty"><button data-act="qty" data-i="${i}" data-d="-1" aria-label="Quitar uno">−</button><span>${l.qty}</span><button data-act="qty" data-i="${i}" data-d="1" aria-label="Agregar uno">+</button></div><div class="nm">${esc(l.name)}${l.qty>(l.sent||0)?'<span class="nw">nuevo</span>':''}<br><button data-act="note" data-i="${i}">${l.note?esc(l.note):'Agregar nota'}</button></div><div class="st">${money(l.price*l.qty)}</div>${openNote===i?`<input data-note="${i}" value="${esc(l.note||'')}" placeholder="Ej: sin salsa, presa pierna">`:''}</div>`).join(''):'<p class="none">Toca un producto para agregarlo al pedido.</p>';
  const n=o.lines.reduce((a,l)=>a+l.qty,0),pend=o.lines.some(l=>l.qty>(l.sent||0));
- $('tot').innerHTML=`<small>${n} ${n===1?'producto':'productos'}</small>${money(total(o))}`;
+ $('tot').innerHTML=`<span><small>${n} ${n===1?'producto':'productos'}</small>${money(total(o))}</span><span class="vp">${$('drawer').classList.contains('tkopen')?'Seguir pidiendo':'Ver pedido'}</span>`;
  $('send').disabled=!pend;$('send').style.opacity=pend?1:.45;$('cobrar').disabled=!o.lines.length;$('cobrar').style.opacity=o.lines.length?1:.45;
  $('fno').textContent=o.no?'Factura #'+String(o.no).padStart(4,'0'):'Factura nueva';
 }
@@ -496,7 +570,7 @@ function renderOrder(){
  <div class="plist" id="plist"></div>
  <div class="drinks" id="drinks"><p id="dq">Bebidas al toque</p><div class="row" id="drinkrow"></div></div>
  <div class="tk" id="tk"></div>
- <div class="df"><div class="tot" id="tot"></div><button class="pill" id="send" data-act="send">Enviar a cocina</button><button class="pill pri" id="cobrar" data-act="cobrar">Cobrar</button></div>`;
+ <div class="df"><button class="tot" id="tot" data-act="toggleTk"></button><button class="pill" id="send" data-act="send">Enviar a cocina</button><button class="pill pri" id="cobrar" data-act="cobrar">Cobrar</button></div>`;
  renderList();renderTicket();
 }
 function addProd(pid){
@@ -660,7 +734,17 @@ const A={
  floor:b=>{floor=b.dataset.f;sel=null;renderAll()},
  mode:b=>{edit=b.dataset.m==='editar';document.body.classList.toggle('editing',edit);sel=null;
   b.parentNode.querySelectorAll('.pill').forEach(x=>x.classList.toggle('on',x===b));
-  $('legend').style.display=edit?'none':'';renderPlan();renderInsp()},
+  $('legend').style.display=edit?'none':'';renderTop();renderPlan();renderTables();fitPlan();renderInsp();
+  if(edit&&matchMedia('(max-width:700px)').matches)toast('Arrastra las mesas · es más cómodo en computador')},
+ view:b=>{view=b.dataset.v;try{localStorage.setItem(KEY+'-view',view)}catch(e){}renderTop();fitPlan()},
+ openT:b=>openOrder(b.dataset.id),
+ navMesas:()=>{closeModal();if(ot)closeOrder();window.scrollTo({top:0,behavior:'smooth'})},
+ cajaOrder:()=>{const it=cur().items.find(i=>i.type==='caja')||S.floors.flatMap(f=>f.items).find(i=>i.type==='caja');
+  if(!it){toast('Agrega la caja en «Editar plano»');return}closeModal();openOrder(it.id)},
+ toggleTk:()=>{if(!matchMedia('(max-width:700px)').matches)return;$('drawer').classList.toggle('tkopen');renderTicket();$('tk').scrollTop=0},
+ more:()=>{const sh=S.shift;openModal(`<div class="hd"><div><h3>${esc(me)}</h3><span class="mute">${!sh?'Caja cerrada':sh.user===me?'Caja abierta desde '+hm(sh.openedAt):'Caja de '+esc(sh.user)}</span></div><button class="x" data-act="closeModal" aria-label="Cerrar">✕</button></div>
+  <div class="menu"><button class="pill" data-act="caja">Caja y turnos</button><button class="pill" data-act="ratings">Calificaciones</button><button class="pill" data-act="settings">Ajustes: equipo y carta</button><button class="pill" data-act="modeT">${edit?'Volver a atender':'Editar plano'}</button><button class="pill" data-act="logout">Salir</button></div>`)},
+ modeT:()=>{closeModal();A.mode(document.querySelector(`[data-act=mode][data-m="${edit?'atender':'editar'}"]`))},
  add:b=>{const f=cur(),t=b.dataset.t,id=uid();
   if(t==='mesa'){const nums=S.floors.flatMap(f=>f.items).filter(i=>i.type==='mesa').map(i=>parseInt(i.label)||0);
    f.items.push({id,type:'mesa',shape:b.dataset.s,label:String(Math.max(0,...nums)+1),seats:b.dataset.s==='long'?6:4,x:50,y:50})}
@@ -681,7 +765,7 @@ const A={
  paid:()=>{const o=S.orders[ot],it=findItem(ot);
   const h={id:uid(),shift:S.shift.id,no:o.no,mesa:it.label,caja:it.type==='caja',piso:cur().name,mesero:o.mesero,cajero:me,metodo:pay.met,total:total(o),lines:o.lines.map(l=>({n:l.name,q:l.qty,p:l.price})),at:Date.now(),rating:0,tags:[],comment:''};
   S.history.push(h);delete S.orders[ot];save();
-  ot=null;$('drawer').classList.remove('open');$('scrim').classList.remove('open');renderPlan();
+  ot=null;$('drawer').classList.remove('open','tkopen');$('scrim').classList.remove('open');renderPlan();renderTables();
   rate={id:h.id,v:0,tags:[],c:''};renderRate()},
  star:b=>{rate.v=+b.dataset.v;rate.c=$('rcom').value;renderRate()},
  tag:b=>{const t=b.dataset.v;rate.tags=rate.tags.includes(t)?rate.tags.filter(x=>x!==t):[...rate.tags,t];rate.c=$('rcom').value;renderRate()},
@@ -710,7 +794,7 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Enter'&&e.target.id==='add-meseros')A.addStaff();
  if(e.key==='Enter'&&(e.target.id==='nuN'||e.target.id==='nuP'))A.addUser();
 });
-setInterval(()=>{if(!edit&&me)renderPlan()},30000);
+setInterval(()=>{if(!edit&&me){renderPlan();renderTables()}},30000);
 renderLogin();renderAll();
 }
 </script>
