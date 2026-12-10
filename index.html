@@ -158,6 +158,7 @@ body:not(.vlist) .tlist{display:none}
 </style>
 <main>
   <div class="edbar">
+    <button class="pill" data-act="addFloor">+ Piso</button>
     <button class="pill" data-act="add" data-t="mesa" data-s="round">+ Mesa redonda</button>
     <button class="pill" data-act="add" data-t="mesa" data-s="square">+ Mesa cuadrada</button>
     <button class="pill" data-act="add" data-t="mesa" data-s="long">+ Mesa larga</button>
@@ -316,6 +317,7 @@ input.money{font-size:24px;font-weight:700;min-height:52px}
 @media(max-width:700px){.modal{place-items:end stretch;padding:0}.box{width:100%;border-radius:22px 22px 0 0;max-height:92dvh;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}.box.rate{min-height:100dvh;max-height:none;border-radius:0;display:flex;flex-direction:column;justify-content:center}.stars button{width:52px;height:52px}.big{font-size:34px}}
 .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:14px;font-weight:500;opacity:0;transition:.2s;z-index:90;pointer-events:none;white-space:nowrap}
 .toast.on{opacity:1;transform:translate(-50%,0)}
+@media(max-width:700px){.toast{bottom:calc(84px + env(safe-area-inset-bottom))}}
 </style>
 <div class="modal" id="modal"><div class="box" id="box"></div></div>
 <div class="toast" id="toast"></div>
@@ -368,15 +370,14 @@ const pic=(p,cls='')=>p.photo?`<img src="${p.photo}" alt="">`:`<svg viewBox="0 0
 
 let n=0;const m=(cat,img,name,price,desc='')=>({id:'m'+(++n),cat,img,name,price,desc,photo:''});
 const DEF={
- floors:[{id:'p1',name:'Piso 1 · Abajo',bg:'',items:[
+ floors:[{id:'p1',name:'Piso 1',bg:'',items:[
   {id:'z1',type:'caja',label:'Caja',x:14,y:11},{id:'z2',type:'cocina',label:'Cocina',x:86,y:12},
   {id:'z3',type:'bano',label:'Baño',x:91,y:84},{id:'z4',type:'entrada',label:'Entrada',x:50,y:96},
   {id:'z5',type:'escalera',label:'Escalera',x:8,y:84},
   {id:'t1',type:'mesa',shape:'round',label:'1',seats:4,x:33,y:33},{id:'t2',type:'mesa',shape:'round',label:'2',seats:4,x:53,y:33},
   {id:'t3',type:'mesa',shape:'square',label:'3',seats:4,x:72,y:36},{id:'t4',type:'mesa',shape:'square',label:'4',seats:4,x:33,y:60},
   {id:'t5',type:'mesa',shape:'round',label:'5',seats:2,x:53,y:60},{id:'t6',type:'mesa',shape:'long',label:'6',seats:6,x:74,y:62},
-  {id:'t7',type:'mesa',shape:'round',label:'7',seats:4,x:28,y:82},{id:'t8',type:'mesa',shape:'long',label:'8',seats:6,x:64,y:82}]},
-  {id:'p2',name:'Piso 2 · Arriba',bg:'',items:[]}],
+  {id:'t7',type:'mesa',shape:'round',label:'7',seats:4,x:28,y:82},{id:'t8',type:'mesa',shape:'long',label:'8',seats:6,x:64,y:82}]}],
  menu:[
   m('pollo','presa2','Pollo apanado 2 presas',16900,'Pierna y contramuslo crocantes'),m('pollo','presa4','Pollo apanado 4 presas',29900,'Para compartir'),
   m('pollo','balde','Balde 8 presas',54900,'Pollo apanado entero'),m('pollo','alitas','Alitas BBQ x6',18900,'Bañadas en salsa BBQ con ajonjolí'),
@@ -395,6 +396,7 @@ const DEF={
 };
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!S.floors||!S.users)S=JSON.parse(JSON.stringify(DEF));
+if(!S.mig1){const p2=S.floors.find(f=>f.id==='p2');if(p2&&p2.name==='Piso 2 · Arriba'&&!p2.items.length&&!p2.bg&&S.floors.length===2)S.floors=S.floors.filter(f=>f!==p2);const p1=S.floors.find(f=>f.id==='p1');if(p1&&p1.name==='Piso 1 · Abajo')p1.name='Piso 1';S.mig1=1}
 S.shift=S.shift||null;S.shifts=S.shifts||[];S.logins=S.logins||[];S.handover=S.handover||null;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));return true}catch(e){return false}};
 const $=id=>document.getElementById(id);
@@ -448,6 +450,7 @@ function renderTop(){
  $('floors').innerHTML=S.floors.map(f=>`<button class="pill ${f.id===floor?'on':''}" data-act="floor" data-f="${f.id}">${fl(f.name)}</button>`).join('');
  const sh=S.shift,st=!sh?'<small>Caja cerrada</small>':sh.user===me?`<small class="open">Caja abierta · ${hm(sh.openedAt)}</small>`:`<small>Caja de ${esc(sh.user)}</small>`;
  $('floors2').innerHTML=$('floors').innerHTML;
+ {const sf=S.floors.length>1||edit;$('floors').style.display=sf?'':'none';$('floors2').style.display=sf?'':'none'}
  $('views').innerHTML=edit?'':['lista','plano'].map(v=>`<button class="pill ${view===v?'on':''}" data-act="view" data-v="${v}" aria-label="${v==='lista'?'Ver en lista':'Ver plano'}">${v==='lista'?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/></svg><span class="vl">Lista</span>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="10" r="2.2"/><circle cx="15.5" cy="15" r="2.2"/><path d="M6 6.5h4"/></svg><span class="vl">Plano</span>'}</button>`).join('');
  $('views').style.display=edit?'none':'';document.body.classList.toggle('vlist',view==='lista'&&!edit);
  $('me').innerHTML=me?`<button class="mebtn" data-act="more"><span class="av">${ini(me)}</span><span><b>${esc(me)}</b>${st}</span></button><button data-act="caja">Caja</button><button data-act="logout">Salir</button>`:'';
@@ -483,7 +486,7 @@ function renderTables(){
  if(cj){const o=S.orders[cj.id],busy=o&&o.lines.length;
   h+=`<button class="tc cj ${busy?'busy':''}" data-act="openT" data-id="${cj.id}"><span class="ic">${BAG}</span><span class="tx"><b>Pedido en caja</b><span class="st">${busy?'Pedido abierto':'Para llevar o mostrador'}</span></span>${busy?`<em>${money(total(o))}</em>`:''}</button>`}
  h+=ms.map(card).join('');
- $('tlist').innerHTML=h||'<p class="mute">Este piso aún no tiene mesas. Agrégalas en «Editar plano».</p>';
+ $('tlist').innerHTML=h||'<div style="grid-column:1/-1"><p class="mute">Este piso aún no tiene mesas.</p><button class="pill pri" data-act="modeT">Ubicar mesas en este piso</button></div>';
 }
 function fitPlan(){const pw=$('pw'),pl=$('plan'),w=pw.clientWidth;if(!w)return;
  if(w<640){const s=w/640;pl.style.width='640px';pl.style.transform=`scale(${s})`;pw.style.height=(440*s)+'px'}
@@ -687,10 +690,12 @@ function renderRatings(){
  <div class="act" style="margin-top:16px"><button class="pill ghost" data-act="reset">Borrar ventas, cierres y calificaciones del demo</button></div>`);
 }
 let stab='equipo';
+function pisosHTML(){return `<h4>Pisos del local</h4><p class="mute" style="font-size:13px;margin:0 0 6px">Agrega todos los pisos que tenga el restaurante y ponles el nombre que quieras. Las mesas de cada piso se ubican en «Editar plano».</p>${S.floors.map(f=>{const k=f.items.filter(i=>i.type==='mesa').length;return `<div class="urow"><input data-floor="${f.id}" value="${esc(f.name)}" aria-label="Nombre del piso"><span class="mute">${k} ${k===1?'mesa':'mesas'}</span><button data-act="rmFloor" data-f="${f.id}" aria-label="Quitar piso">✕</button></div>`}).join('')}<div class="act" style="margin-top:12px;justify-content:flex-start"><button class="pill pri" data-act="addFloor">+ Agregar piso</button></div>`}
+document.addEventListener('input',e=>{const id=e.target.dataset&&e.target.dataset.floor;if(!id)return;const f=S.floors.find(x=>x.id===id);if(!f)return;const v=e.target.value.trim().slice(0,30);if(v){f.name=v;save();renderTop()}});
 function renderSettings(){
  openModal(`<div class="hd"><h3>Ajustes</h3><button class="x" data-act="closeModal" aria-label="Cerrar">✕</button></div>
- <div class="seg" style="display:inline-flex;margin-bottom:14px"><button class="pill ${stab==='equipo'?'on':''}" data-act="stab" data-v="equipo">Equipo</button><button class="pill ${stab==='carta'?'on':''}" data-act="stab" data-v="carta">Carta</button></div>
- ${stab==='equipo'?`<h4>Usuarios de caja</h4><p class="mute" style="font-size:13px;margin:0 0 6px">Cada uno entra con su PIN y queda a cargo de la caja.</p>${S.users.map((u,i)=>`<div class="urow"><span>${esc(u.name)}</span><span class="mute">PIN ••••</span><button data-act="rmUser" data-i="${i}" aria-label="Quitar">✕</button></div>`).join('')}
+ <div class="seg" style="display:inline-flex;margin-bottom:14px"><button class="pill ${stab==='equipo'?'on':''}" data-act="stab" data-v="equipo">Equipo</button><button class="pill ${stab==='carta'?'on':''}" data-act="stab" data-v="carta">Carta</button><button class="pill ${stab==='pisos'?'on':''}" data-act="stab" data-v="pisos">Pisos</button></div>
+ ${stab==='pisos'?pisosHTML():stab==='equipo'?`<h4>Usuarios de caja</h4><p class="mute" style="font-size:13px;margin:0 0 6px">Cada uno entra con su PIN y queda a cargo de la caja.</p>${S.users.map((u,i)=>`<div class="urow"><span>${esc(u.name)}</span><span class="mute">PIN ••••</span><button data-act="rmUser" data-i="${i}" aria-label="Quitar">✕</button></div>`).join('')}
  <div class="addrow u" style="margin-top:8px"><input id="nuN" placeholder="Nombre"><input id="nuP" inputmode="numeric" maxlength="4" placeholder="PIN"><button class="pill" data-act="addUser">Agregar</button></div>
  <h4>Meseros</h4><div class="chips">${S.staff.meseros.map((n,i)=>`<span class="chip">${esc(n)}<button data-act="rmStaff" data-i="${i}" aria-label="Quitar">✕</button></span>`).join('')}</div><div class="addrow"><input id="add-meseros" placeholder="Nombre"><button class="pill" data-act="addStaff">Agregar</button></div>`:
  CATS.map(([k,t])=>`<h4>${t}</h4>${S.menu.filter(p=>p.cat===k).map(p=>`<div class="mrow"><span class="th">${pic(p)}</span><span>${esc(p.name)}</span><span>${money(p.price)}</span><label>${p.photo?'Cambiar':'Foto'}<input type="file" accept="image/*" data-photo="${p.id}" hidden></label><button data-act="rmProd" data-p="${p.id}" aria-label="Quitar">✕</button></div>`).join('')||'<p class="mute" style="font-size:14px">Sin productos</p>'}`).join('')+
@@ -738,12 +743,19 @@ const A={
   if(edit&&matchMedia('(max-width:700px)').matches)toast('Arrastra las mesas · es más cómodo en computador')},
  view:b=>{view=b.dataset.v;try{localStorage.setItem(KEY+'-view',view)}catch(e){}renderTop();fitPlan()},
  openT:b=>openOrder(b.dataset.id),
+ addFloor:()=>{let n=S.floors.length+1;while(S.floors.some(f=>f.name==='Piso '+n))n++;const f={id:'p'+uid(),name:'Piso '+n,bg:'',items:[]};
+  S.floors.push(f);floor=f.id;sel=null;save();renderAll();if(modal.classList.contains('open')&&stab==='pisos')renderSettings();toast(f.name+' agregado · ubica sus mesas en «Editar plano»')},
+ rmFloor:b=>{const f=S.floors.find(x=>x.id===b.dataset.f);if(!f)return;
+  if(S.floors.length<=1){toast('Debe quedar al menos un piso');return}
+  if(f.items.some(i=>S.orders[i.id]&&S.orders[i.id].lines.length)){toast('Ese piso tiene un pedido abierto');return}
+  if(!b.dataset.ok){b.dataset.ok=1;b.textContent='¿Quitar?';b.style.color='var(--bad)';b.style.width='auto';return}
+  f.items.forEach(i=>delete S.orders[i.id]);S.floors=S.floors.filter(x=>x!==f);if(floor===f.id)floor=S.floors[0].id;sel=null;save();renderAll();renderSettings();toast('Piso quitado')},
  navMesas:()=>{closeModal();if(ot)closeOrder();window.scrollTo({top:0,behavior:'smooth'})},
  cajaOrder:()=>{const it=cur().items.find(i=>i.type==='caja')||S.floors.flatMap(f=>f.items).find(i=>i.type==='caja');
   if(!it){toast('Agrega la caja en «Editar plano»');return}closeModal();openOrder(it.id)},
  toggleTk:()=>{if(!matchMedia('(max-width:700px)').matches)return;$('drawer').classList.toggle('tkopen');renderTicket();$('tk').scrollTop=0},
  more:()=>{const sh=S.shift;openModal(`<div class="hd"><div><h3>${esc(me)}</h3><span class="mute">${!sh?'Caja cerrada':sh.user===me?'Caja abierta desde '+hm(sh.openedAt):'Caja de '+esc(sh.user)}</span></div><button class="x" data-act="closeModal" aria-label="Cerrar">✕</button></div>
-  <div class="menu"><button class="pill" data-act="caja">Caja y turnos</button><button class="pill" data-act="ratings">Calificaciones</button><button class="pill" data-act="settings">Ajustes: equipo y carta</button><button class="pill" data-act="modeT">${edit?'Volver a atender':'Editar plano'}</button><button class="pill" data-act="logout">Salir</button></div>`)},
+  <div class="menu"><button class="pill" data-act="caja">Caja y turnos</button><button class="pill" data-act="ratings">Calificaciones</button><button class="pill" data-act="settings">Ajustes: equipo, carta y pisos</button><button class="pill" data-act="modeT">${edit?'Volver a atender':'Editar plano'}</button><button class="pill" data-act="logout">Salir</button></div>`)},
  modeT:()=>{closeModal();A.mode(document.querySelector(`[data-act=mode][data-m="${edit?'atender':'editar'}"]`))},
  add:b=>{const f=cur(),t=b.dataset.t,id=uid();
   if(t==='mesa'){const nums=S.floors.flatMap(f=>f.items).filter(i=>i.type==='mesa').map(i=>parseInt(i.label)||0);
