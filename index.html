@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mesas y pedidos · Demo</title>
+<meta name="claude:search" content="Demo de toma de pedidos para restaurante: un plano del local por pisos donde se arrastran las mesas a su lugar real, una carta rápida por categorías con bebidas a un toque, y el cobro con calificación de la persona de caja. Parecido a un POS de mesas o comandera digital, en estilo minimalista blanco, negro y gris.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: herramienta de trabajo tranquila, rápida, para usar parado y con prisa
+   IDEA: el plano del local dibujado a lápiz se vuelve la pantalla principal; tocar una mesa abre su comanda
+   PICTURE: el plano mismo, con mesas, sillas, caja, cocina y entrada
+   COLOUR and TYPE: blanco/negro/grises tipo panel RYYCO, azul #3566EF solo para acción; Inter
+   LAYOUT: barra superior, plano grande, comanda como panel lateral (pantalla completa en celular) */
+:root{color-scheme:light dark;--bg:light-dark(#f2f2f1,#0f0f0f);--panel:light-dark(#fff,#1b1b1b);--ink:light-dark(#111,#ececec);--mute:light-dark(#6b6b6b,#9a9a9a);--line:light-dark(#e2e2e0,#2d2d2d);--soft:light-dark(#f6f6f5,#232323);--acc:#3566EF;--ok:#1f9d55;--bad:#d62839;--star:#f4b400}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.pill{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:9px 16px;min-height:44px;font-weight:500;font-size:15px;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.pill:focus-visible,.prod:focus-visible,.it:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.pill.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.pill.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+.pill.ghost{background:transparent}
+.pill svg{width:18px;height:18px;flex:none}
+input,select,textarea{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:10px 12px;font-size:16px;min-height:44px;width:100%}
+.mute{color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line);padding:10px max(3vw,12px);display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.top h1{font-size:18px;margin:0 8px 0 0;font-weight:700;letter-spacing:-.01em}
+.top .grow{flex:1}
+.seg{display:flex;gap:4px;background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:3px;overflow-x:auto}
+.seg .pill{border:0;background:transparent;min-height:38px;padding:6px 14px}
+.seg .pill.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.cajasel{display:flex;align-items:center;gap:6px;font-size:14px}
+.cajasel select{width:auto;border-radius:999px;padding:6px 12px;min-height:40px}
+</style>
+<header class="top">
+  <h1>Mesas y pedidos</h1>
+  <div class="seg" id="floors"></div>
+  <div class="grow"></div>
+  <label class="cajasel"><span class="mute">En caja</span><select id="turno"></select></label>
+  <div class="seg"><button class="pill on" data-act="mode" data-m="atender">Atender</button><button class="pill" data-act="mode" data-m="editar">Editar plano</button></div>
+  <button class="pill" data-act="ratings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>Calificaciones</button>
+  <button class="pill" data-act="settings" aria-label="Ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+</header>
+
+<style>
+main{padding:16px max(3vw,12px) 40px;max-width:1240px;margin:0 auto}
+.edbar{display:none;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}
+body.editing .edbar{display:flex}
+.insp{display:none;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:12px;gap:10px;flex-wrap:wrap;align-items:end}
+body.editing .insp{display:flex}
+.insp label{display:grid;gap:4px;font-size:13px;color:var(--mute);flex:1 1 120px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:0 0 10px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;border:1.5px solid var(--ink);vertical-align:-1px;margin-right:6px}
+.legend i.b{background:var(--ink)}
+.planwrap{overflow:auto;border-radius:20px;border:1px solid var(--line);background:var(--panel)}
+.plan{position:relative;aspect-ratio:16/11;min-width:600px;background-color:var(--panel);background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:32px 32px;background-position:center;touch-action:pan-x pan-y}
+body.editing .plan{touch-action:none}
+.plan.hasbg{background-size:cover;background-repeat:no-repeat}
+.plan.hasbg::before{content:"";position:absolute;inset:0;background:var(--panel);opacity:.35;pointer-events:none}
+.empty{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:24px;color:var(--mute)}
+.empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:4px}
+.it{position:absolute;transform:translate(-50%,-50%);display:grid;place-content:center;text-align:center;user-select:none;-webkit-user-select:none;border:none;padding:0;background:none}
+.it.mesa .tb{position:relative;display:grid;place-content:center;background:var(--panel);border:2px solid var(--ink);color:var(--ink);transition:transform .15s}
+.it.mesa.round .tb{width:68px;height:68px;border-radius:50%}
+.it.mesa.square .tb{width:66px;height:66px;border-radius:12px}
+.it.mesa.long .tb{width:124px;height:58px;border-radius:12px}
+.it.mesa .tb b{font-size:20px;line-height:1;font-weight:700}
+.it.mesa .tb small{font-size:11px;color:var(--mute);line-height:1.2;white-space:nowrap}
+.it.mesa.busy .tb{background:var(--ink);color:var(--bg)}
+.it.mesa.busy .tb small{color:var(--bg);opacity:.8}
+.it.mesa .ch{position:absolute;left:50%;top:50%;width:18px;height:8px;border-radius:4px;background:var(--line);border:1px solid var(--mute);opacity:.7}
+.it.mesa:active .tb{transform:scale(.96)}
+.it .tm{position:absolute;top:-24px;left:50%;transform:translateX(-50%);background:var(--acc);color:#fff;font-size:11px;font-weight:600;border-radius:999px;padding:1px 7px;white-space:nowrap}
+.it.zone{border:1.5px dashed var(--mute);border-radius:10px;background:var(--soft);color:var(--mute);font-size:13px;font-weight:600}
+.it.caja{width:118px;height:50px;border-style:solid;border-color:var(--ink);color:var(--ink);background:var(--soft)}
+.it.cocina{width:140px;height:84px;background-image:repeating-linear-gradient(45deg,transparent 0 8px,var(--line) 8px 9px)}
+.it.bano{width:74px;height:60px}
+.it.entrada{width:120px;height:22px;border-radius:999px;font-size:12px}
+.it.escalera{width:72px;height:96px;background-image:repeating-linear-gradient(0deg,transparent 0 11px,var(--mute) 11px 12px);background-color:var(--soft)}
+.it.escalera span{background:var(--soft);padding:0 4px;border-radius:4px}
+body.editing .it{cursor:grab}
+body.editing .it.sel{outline:2px solid var(--acc);outline-offset:6px;border-radius:14px}
+body:not(.editing) .it.zone{pointer-events:none}
+.sample{font-size:13px;color:var(--mute);margin:10px 2px 0}
+</style>
+<main>
+  <div class="edbar">
+    <button class="pill" data-act="add" data-t="mesa" data-s="round">+ Mesa redonda</button>
+    <button class="pill" data-act="add" data-t="mesa" data-s="square">+ Mesa cuadrada</button>
+    <button class="pill" data-act="add" data-t="mesa" data-s="long">+ Mesa larga</button>
+    <button class="pill ghost" data-act="add" data-t="caja">+ Caja</button>
+    <button class="pill ghost" data-act="add" data-t="cocina">+ Cocina</button>
+    <button class="pill ghost" data-act="add" data-t="bano">+ Baño</button>
+    <button class="pill ghost" data-act="add" data-t="entrada">+ Entrada</button>
+    <button class="pill ghost" data-act="add" data-t="escalera">+ Escalera</button>
+    <label class="pill pri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3.5"/><path d="M8 5l1.5-2h5L16 5"/></svg>Foto del piso<input type="file" accept="image/*" id="bgfile" hidden></label>
+    <button class="pill ghost" data-act="nobg" id="nobg">Quitar foto</button>
+  </div>
+  <div class="insp" id="insp"></div>
+  <div class="legend" id="legend"><span><i></i>Libre</span><span><i class="b"></i>Con pedido</span><span>Toca una mesa para tomar el pedido</span></div>
+  <div class="planwrap"><div class="plan" id="plan"></div></div>
+  <p class="sample">Plano, carta y equipo de ejemplo para el demo. Edítalos en «Editar plano» y en Ajustes; todo se guarda en este dispositivo.</p>
+</main>
+
+<style>
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:30;display:none}
+.scrim.open{display:block}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(520px,100%);background:var(--panel);z-index:31;display:flex;flex-direction:column;transform:translateX(105%);transition:transform .22s ease;border-left:1px solid var(--line)}
+.drawer.open{transform:none}
+.dh{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.dh h2{margin:0;font-size:20px;line-height:1.1}
+.dh .f{font-size:13px;color:var(--mute)}
+.dh select{width:auto;min-height:40px;border-radius:999px;padding:6px 12px;margin-left:auto}
+.x{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--panel);display:grid;place-items:center;flex:none}
+.mn{padding:10px 14px 6px;display:grid;gap:8px}
+.cats{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.cats .pill{flex:none;min-height:40px;padding:6px 14px}
+.plist{flex:1;overflow:auto;padding:4px 14px 10px;display:grid;gap:6px;align-content:start}
+.prod{display:grid;grid-template-columns:1fr auto;gap:2px 10px;text-align:left;border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:11px 14px;min-height:56px;align-items:center}
+.prod b{font-weight:600;font-size:16px}
+.prod small{grid-column:1;color:var(--mute);font-size:13px;line-height:1.3}
+.prod .pr{grid-row:1/span 2;grid-column:2;text-align:right;font-weight:600;white-space:nowrap;display:grid;justify-items:end;gap:2px}
+.prod .q{background:var(--acc);color:#fff;font-size:12px;border-radius:999px;padding:0 8px}
+.prod.in{border-color:var(--acc)}
+.prod:active{background:var(--soft)}
+.ccat{font-size:12px;color:var(--mute);margin:8px 2px 0;font-weight:600}
+.drinks{border-top:1px solid var(--line);padding:8px 14px 10px;background:var(--soft)}
+.drinks p{margin:0 0 6px;font-size:13px;font-weight:600}
+.drinks .row{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.drinks .pill{flex:none;min-height:44px;padding:6px 12px;font-size:14px}
+.drinks .pill small{color:var(--mute);font-weight:400}
+.drinks.nudge{animation:nudge .9s ease}
+.drinks.nudge p{color:var(--acc)}
+@keyframes nudge{0%{background:var(--soft)}30%{background:color-mix(in srgb,var(--acc) 18%,var(--soft))}100%{background:var(--soft)}}
+.tk{border-top:1px solid var(--line);padding:8px 14px 0;max-height:30vh;overflow:auto}
+.tk .ln{display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.tk .ln:last-child{border-bottom:0}
+.qty{display:flex;align-items:center;gap:2px}
+.qty button{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--panel);font-size:18px;line-height:1}
+.qty span{min-width:22px;text-align:center;font-weight:600}
+.ln .nm{font-size:15px;line-height:1.25}
+.ln .nm .nw{font-size:11px;color:var(--acc);font-weight:600;margin-left:4px}
+.ln .nm button{border:0;background:none;color:var(--mute);font-size:12px;padding:2px 0;text-decoration:underline;min-height:0}
+.ln .st{font-weight:600;white-space:nowrap;text-align:right}
+.ln input{grid-column:2/4;min-height:38px;font-size:15px;padding:6px 10px}
+.tk .none{color:var(--mute);font-size:14px;padding:6px 0 10px}
+.df{padding:10px 14px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center}
+.df .tot{font-size:22px;font-weight:700;white-space:nowrap}
+.df .tot small{display:block;font-size:12px;color:var(--mute);font-weight:500}
+@media(max-width:600px){.df{grid-template-columns:1fr 1fr}.df .tot{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline}.df .pill{justify-content:center}}
+</style>
+<div class="scrim" id="scrim" data-act="closeOrder"></div>
+<aside class="drawer" id="drawer" aria-label="Pedido de la mesa"></aside>
+
+<style>
+.modal{position:fixed;inset:0;z-index:40;display:none;place-items:center;background:rgba(0,0,0,.4);padding:16px}
+.modal.open{display:grid}
+.box{background:var(--panel);border-radius:22px;width:min(560px,100%);max-height:calc(100dvh - 32px);overflow:auto;padding:20px}
+.box h3{margin:0 0 4px;font-size:22px;line-height:1.15}
+.box .hd{display:flex;justify-content:space-between;align-items:start;gap:10px;margin-bottom:12px}
+.big{font-size:40px;font-weight:700;letter-spacing:-.02em;margin:6px 0 14px}
+.opts{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 16px}
+.fld{display:grid;gap:4px;font-size:13px;color:var(--mute);margin-bottom:14px}
+.act{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.rate{background:var(--bg);width:min(640px,100%);text-align:center;padding:32px 22px}
+.rate h3{font-size:clamp(24px,5vw,34px);margin:6px 0 4px}
+.stars{display:flex;justify-content:center;gap:6px;margin:22px 0 8px}
+.stars button{width:60px;height:60px;border:0;background:none;padding:4px;color:var(--line)}
+.stars button.on{color:var(--star)}
+.stars svg{width:100%;height:100%}
+.rlab{min-height:24px;font-weight:600;margin-bottom:12px}
+.rate .opts{justify-content:center}
+.rate textarea{min-height:80px;margin-bottom:16px;resize:vertical}
+.rate .act{justify-content:center}
+.cards{display:grid;gap:10px;margin:8px 0 18px}
+.card{border:1px solid var(--line);border-radius:16px;padding:14px}
+.card .top2{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.card .avg{font-size:28px;font-weight:700}
+.bars{display:grid;gap:3px;margin-top:8px;font-size:12px;color:var(--mute)}
+.bars div{display:grid;grid-template-columns:22px 1fr 28px;gap:6px;align-items:center}
+.bars span.b{height:8px;border-radius:4px;background:var(--soft);overflow:hidden}
+.bars span.b i{display:block;height:100%;background:var(--star)}
+.cm{border-top:1px solid var(--line);padding:10px 0;font-size:14px}
+.cm .s{color:var(--star);letter-spacing:1px}
+h4{margin:16px 0 6px;font-size:15px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:999px;padding:4px 6px 4px 12px;font-size:14px}
+.chip button{border:0;background:none;width:30px;height:30px;border-radius:50%;color:var(--mute)}
+.addrow{display:grid;grid-template-columns:1fr auto;gap:8px;margin-bottom:6px}
+.mrow{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+.mrow button{border:0;background:none;color:var(--mute);width:36px;height:36px}
+.addp{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-top:10px}
+.addp input[name=desc]{grid-column:1/-1}
+.addp button{grid-column:1/-1;justify-content:center}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:14px;font-weight:500;opacity:0;transition:.2s;z-index:60;pointer-events:none;white-space:nowrap}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+<div class="modal" id="modal"><div class="box" id="box"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const KEY='mesas-demo-v1';
+const CATS=[['platos','Platos'],['sopas','Sopas'],['combos','Combos'],['adicionales','Adicionales'],['bebidas','Bebidas']];
+const ZN={caja:'Caja',cocina:'Cocina',bano:'Baño',entrada:'Entrada',escalera:'Escalera'};
+const STAR='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8l2.85 5.9 6.45.9-4.7 4.5 1.15 6.4L12 17.4l-5.75 3.1 1.15-6.4-4.7-4.5 6.45-.9z"/></svg>';
+const TAGS=['Amable','Rápido','Buena actitud','Explicó bien la cuenta','Se demoró','Poco amable'];
+const RLAB=['','Muy mala','Mala','Regular','Buena','¡Excelente!'];
+let n=0;const m=(cat,name,price,desc='')=>({id:'m'+(++n),cat,name,price,desc});
+const DEF={
+ floors:[{id:'p1',name:'Piso 1 · Abajo',bg:'',items:[
+  {id:'z1',type:'caja',label:'Caja',x:14,y:11},{id:'z2',type:'cocina',label:'Cocina',x:86,y:12},
+  {id:'z3',type:'bano',label:'Baño',x:91,y:84},{id:'z4',type:'entrada',label:'Entrada',x:50,y:96},
+  {id:'z5',type:'escalera',label:'Escalera',x:8,y:84},
+  {id:'t1',type:'mesa',shape:'round',label:'1',seats:4,x:33,y:33},{id:'t2',type:'mesa',shape:'round',label:'2',seats:4,x:53,y:33},
+  {id:'t3',type:'mesa',shape:'square',label:'3',seats:4,x:72,y:36},{id:'t4',type:'mesa',shape:'square',label:'4',seats:4,x:33,y:60},
+  {id:'t5',type:'mesa',shape:'round',label:'5',seats:2,x:53,y:60},{id:'t6',type:'mesa',shape:'long',label:'6',seats:6,x:74,y:62},
+  {id:'t7',type:'mesa',shape:'round',label:'7',seats:4,x:28,y:82},{id:'t8',type:'mesa',shape:'long',label:'8',seats:6,x:64,y:82}]},
+  {id:'p2',name:'Piso 2 · Arriba',bg:'',items:[]}],
+ menu:[m('platos','Bandeja paisa',22000,'Frijol, arroz, carne, chicharrón, huevo, maduro'),m('platos','Cuy asado',45000,'Con papa y ají de maní'),m('platos','Pollo asado ¼',15000,'Papa salada y ensalada'),m('platos','Churrasco',26000,'Papas a la francesa y ensalada'),m('platos','Trucha frita',24000,'Patacón, arroz y ensalada'),m('platos','Lomo de cerdo',20000,'Arroz, papa y ensalada'),
+  m('sopas','Sopa de quinua',9000),m('sopas','Ajiaco',14000,'Con arroz y aguacate'),m('sopas','Sancocho de gallina',15000),
+  m('combos','Almuerzo del día',14000,'Sopa + seco + jugo'),m('combos','Combo familiar pollo',52000,'Pollo entero, papas y gaseosa 1,5 L'),m('combos','Hamburguesa + papas + gaseosa',19000),
+  m('adicionales','Papas a la francesa',5000),m('adicionales','Porción de arroz',3000),m('adicionales','Huevo',2000),m('adicionales','Aguacate',3000),m('adicionales','Maduro',3000),
+  m('bebidas','Gaseosa 350 ml',3500),m('bebidas','Jugo en agua',5000),m('bebidas','Jugo en leche',6000),m('bebidas','Limonada',5000),m('bebidas','Agua',3000),m('bebidas','Cerveza',5000),m('bebidas','Café',2500),m('bebidas','Aromática',2000)],
+ staff:{meseros:['Laura','Andrés'],cajeros:['Camila','Jorge']},
+ turno:'Camila',orders:{},seq:1,history:[]
+};
+let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!S.floors)S=JSON.parse(JSON.stringify(DEF));
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));return true}catch(e){return false}};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=new Intl.NumberFormat('es-CO',{style:'currency',currency:'COP',maximumFractionDigits:0});
+const money=v=>fmt.format(v);
+const uid=()=>Math.random().toString(36).slice(2,9);
+let floor=S.floors[0].id,edit=false,sel=null,ot=null,cat='platos',q='',openNote=null,pay=null,rate=null;
+const cur=()=>S.floors.find(f=>f.id===floor)||S.floors[0];
+const findItem=id=>{for(const f of S.floors){const it=f.items.find(i=>i.id===id);if(it)return it}};
+const total=o=>o?o.lines.reduce((a,l)=>a+l.price*l.qty,0):0;
+let tt;const toast=t=>{const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),1800)};
+
+function renderTop(){
+ $('floors').innerHTML=S.floors.map(f=>`<button class="pill ${f.id===floor?'on':''}" data-act="floor" data-f="${f.id}">${esc(f.name)}</button>`).join('');
+ const c=S.staff.cajeros;if(!c.includes(S.turno))S.turno=c[0]||'';
+ $('turno').innerHTML=c.map(n=>`<option ${n===S.turno?'selected':''}>${esc(n)}</option>`).join('');
+}
+function chairs(it){
+ const k=Math.max(0,Math.min(12,+it.seats||0));let h='';
+ if(it.shape==='round'){const R=44;for(let i=0;i<k;i++)h+=`<i class="ch" style="transform:translate(-50%,-50%) rotate(${360/k*i}deg) translateY(-${R}px)"></i>`}
+ else{const w=it.shape==='long'?124:66,hh=it.shape==='long'?58:66,top=Math.ceil(k/2),bot=k-top;
+  const row=(c,y)=>{for(let i=0;i<c;i++){const x=-w/2+w*(i+1)/(c+1);h+=`<i class="ch" style="transform:translate(calc(-50% + ${x}px),calc(-50% + ${y}px))"></i>`}};
+  row(top,-hh/2-8);row(bot,hh/2+8)}
+ return h;
+}
+function renderPlan(){
+ const f=cur(),p=$('plan');
+ p.classList.toggle('hasbg',!!f.bg);p.style.backgroundImage=f.bg?`url("${f.bg}")`:'';
+ $('nobg').style.display=f.bg?'':'none';
+ const now=Date.now();
+ p.innerHTML=f.items.map(it=>{
+  const pos=`left:${it.x}%;top:${it.y}%`;
+  if(it.type!=='mesa')return `<div class="it zone ${it.type} ${sel===it.id?'sel':''}" data-id="${it.id}" style="${pos}"><span>${esc(it.label)}</span></div>`;
+  const o=S.orders[it.id],busy=o&&o.lines.length,mins=busy&&o.at?Math.floor((now-o.at)/60000):null;
+  return `<button class="it mesa ${it.shape} ${busy?'busy':''} ${sel===it.id?'sel':''}" data-id="${it.id}" style="${pos}" aria-label="Mesa ${esc(it.label)}">${chairs(it)}<span class="tb">${busy&&mins!==null?`<span class="tm">${mins} min</span>`:''}<b>${esc(it.label)}</b><small>${busy?money(total(o)):it.seats+' puestos'}</small></span></button>`;
+ }).join('')+(f.items.length?'':`<div class="empty"><b>Este piso aún no tiene mesas</b>${edit?'Agrégalas con los botones de arriba o sube una foto del piso.':'Pasa a «Editar plano» para ubicarlas.'}</div>`);
+}
+function renderInsp(){
+ const el=$('insp');const it=sel&&findItem(sel);
+ if(!it){el.innerHTML=`<span class="mute" style="font-size:14px">Arrastra cada mesa al lugar donde está en el local. Toca una para cambiar su número, puestos o forma.</span>`;return}
+ el.innerHTML=it.type==='mesa'?`<label>Mesa número<input id="iL" value="${esc(it.label)}"></label><label>Puestos<input id="iS" type="number" min="1" max="12" inputmode="numeric" value="${it.seats}"></label><label>Forma<select id="iF">${[['round','Redonda'],['square','Cuadrada'],['long','Larga']].map(([v,t])=>`<option value="${v}" ${it.shape===v?'selected':''}>${t}</option>`).join('')}</select></label><button class="pill" data-act="del">Quitar</button>`
+ :`<label>Nombre<input id="iL" value="${esc(it.label)}"></label><button class="pill" data-act="del">Quitar</button>`;
+}
+function renderAll(){renderTop();renderPlan();if(edit)renderInsp()}
+
+/* ---- plano: arrastrar ---- */
+let drag=null;const plan=$('plan');
+plan.addEventListener('pointerdown',e=>{
+ const el=e.target.closest('.it');if(!edit||!el)return;
+ e.preventDefault();drag={id:el.dataset.id,el,r:plan.getBoundingClientRect(),moved:false,sx:e.clientX,sy:e.clientY};
+ try{el.setPointerCapture(e.pointerId)}catch(_){}
+ if(sel!==el.dataset.id){sel=el.dataset.id;plan.querySelectorAll('.sel').forEach(x=>x.classList.remove('sel'));el.classList.add('sel');renderInsp()}
+});
+plan.addEventListener('pointermove',e=>{
+ if(!drag)return;if(!drag.moved&&Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<4)return;
+ const r=drag.r;drag.x=Math.max(3,Math.min(97,(e.clientX-r.left)/r.width*100));drag.y=Math.max(3,Math.min(97,(e.clientY-r.top)/r.height*100));
+ drag.el.style.left=drag.x+'%';drag.el.style.top=drag.y+'%';drag.moved=true;
+});
+const endDrag=()=>{if(!drag)return;if(drag.moved){const it=findItem(drag.id);it.x=Math.round(drag.x*10)/10;it.y=Math.round(drag.y*10)/10;save()}drag=null};
+plan.addEventListener('pointerup',endDrag);plan.addEventListener('pointercancel',endDrag);
+plan.addEventListener('click',e=>{
+ const el=e.target.closest('.it');
+ if(edit){if(!el){sel=null;renderPlan();renderInsp()}return}
+ if(el&&el.classList.contains('mesa'))openOrder(el.dataset.id);
+});
+$('insp').addEventListener('input',e=>{
+ const it=findItem(sel);if(!it)return;
+ if(e.target.id==='iL')it.label=e.target.value.slice(0,14);
+ if(e.target.id==='iS')it.seats=Math.max(1,Math.min(12,parseInt(e.target.value)||1));
+ if(e.target.id==='iF')it.shape=e.target.value;
+ save();renderPlan();
+});
+$('bgfile').addEventListener('change',e=>{
+ const file=e.target.files[0];if(!file)return;const fr=new FileReader();
+ fr.onload=()=>{const img=new Image();img.onload=()=>{
+  const k=Math.min(1,1400/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);cur().bg=c.toDataURL('image/jpeg',.72);
+  renderPlan();toast(save()?'Foto del piso puesta de fondo':'La foto se ve, pero es muy pesada para guardarla');};img.src=fr.result};
+ fr.readAsDataURL(file);e.target.value='';
+});
+
+/* ---- comanda ---- */
+function openOrder(id){
+ ot=id;q='';cat='platos';openNote=null;
+ if(!S.orders[id])S.orders[id]={no:null,mesero:S.staff.meseros[0]||'',lines:[],at:null};
+ renderOrder();$('drawer').classList.add('open');$('scrim').classList.add('open');
+}
+function closeOrder(){
+ const o=S.orders[ot];if(o&&!o.lines.length)delete S.orders[ot];
+ ot=null;save();$('drawer').classList.remove('open');$('scrim').classList.remove('open');renderPlan();
+}
+function prodRow(p,o){const l=o.lines.find(x=>x.pid===p.id);
+ return `<button class="prod ${l?'in':''}" data-act="addp" data-p="${p.id}"><b>${esc(p.name)}</b>${p.desc?`<small>${esc(p.desc)}</small>`:''}<span class="pr">${money(p.price)}${l?`<span class="q">× ${l.qty}</span>`:''}</span></button>`}
+function renderList(){
+ const o=S.orders[ot];const qq=q.trim().toLowerCase();let h='';
+ if(qq){const r=S.menu.filter(p=>(p.name+' '+p.desc).toLowerCase().includes(qq));
+  h=r.length?r.map(p=>prodRow(p,o)).join(''):`<p class="mute">Nada con «${esc(q)}» en la carta.</p>`}
+ else{const r=S.menu.filter(p=>p.cat===cat);h=r.length?r.map(p=>prodRow(p,o)).join(''):`<p class="mute">No hay productos en esta categoría. Agrégalos en Ajustes.</p>`}
+ $('plist').innerHTML=h;
+ $('cats').innerHTML=CATS.map(([k,t])=>`<button class="pill ${!qq&&k===cat?'on':''}" data-act="cat" data-c="${k}">${t}</button>`).join('');
+}
+function renderTicket(){
+ const o=S.orders[ot];
+ $('drinkrow').innerHTML=S.menu.filter(p=>p.cat==='bebidas').map(p=>{const l=o.lines.find(x=>x.pid===p.id);return `<button class="pill ${l?'on':''}" data-act="addp" data-p="${p.id}">${esc(p.name)} <small>${l?'× '+l.qty:money(p.price)}</small></button>`}).join('');
+ $('tk').innerHTML=o.lines.length?o.lines.map((l,i)=>`<div class="ln"><div class="qty"><button data-act="qty" data-i="${i}" data-d="-1" aria-label="Quitar uno">−</button><span>${l.qty}</span><button data-act="qty" data-i="${i}" data-d="1" aria-label="Agregar uno">+</button></div><div class="nm">${esc(l.name)}${l.qty>(l.sent||0)?'<span class="nw">nuevo</span>':''}<br><button data-act="note" data-i="${i}">${l.note?esc(l.note):'Agregar nota'}</button></div><div class="st">${money(l.price*l.qty)}</div>${openNote===i?`<input data-note="${i}" value="${esc(l.note||'')}" placeholder="Ej: sin cebolla, término medio">`:''}</div>`).join(''):'<p class="none">Toca un producto para agregarlo al pedido.</p>';
+ const n=o.lines.reduce((a,l)=>a+l.qty,0),pend=o.lines.some(l=>l.qty>(l.sent||0));
+ $('tot').innerHTML=`<small>${n} ${n===1?'producto':'productos'}</small>${money(total(o))}`;
+ $('send').disabled=!pend;$('send').style.opacity=pend?1:.45;$('cobrar').disabled=!o.lines.length;$('cobrar').style.opacity=o.lines.length?1:.45;
+ $('fno').textContent=o.no?'Factura #'+String(o.no).padStart(4,'0'):'Factura nueva';
+}
+function renderOrder(){
+ const it=findItem(ot),o=S.orders[ot];
+ $('drawer').innerHTML=`<div class="dh"><div><h2>Mesa ${esc(it.label)}</h2><span class="f" id="fno"></span></div>
+ <select id="mesero" aria-label="Mesero">${S.staff.meseros.map(n=>`<option ${n===o.mesero?'selected':''}>${esc(n)}</option>`).join('')}</select>
+ <button class="x" data-act="closeOrder" aria-label="Cerrar">✕</button></div>
+ <div class="mn"><input id="q" type="search" placeholder="Buscar en la carta…" autocomplete="off"><div class="cats" id="cats"></div></div>
+ <div class="plist" id="plist"></div>
+ <div class="drinks" id="drinks"><p id="dq">Bebidas al toque</p><div class="row" id="drinkrow"></div></div>
+ <div class="tk" id="tk"></div>
+ <div class="df"><div class="tot" id="tot"></div><button class="pill" id="send" data-act="send">Enviar a cocina</button><button class="pill pri" id="cobrar" data-act="cobrar">Cobrar</button></div>`;
+ renderList();renderTicket();
+}
+function addProd(pid){
+ const o=S.orders[ot],p=S.menu.find(x=>x.id===pid);if(!p)return;
+ if(!o.no)o.no=S.seq++;if(!o.at)o.at=Date.now();
+ const l=o.lines.find(x=>x.pid===pid);if(l)l.qty++;else o.lines.push({pid,name:p.name,price:p.price,qty:1,sent:0});
+ save();renderList();renderTicket();
+ const d=$('drinks');
+ if(p.cat!=='bebidas'){d.classList.remove('nudge');void d.offsetWidth;d.classList.add('nudge');$('dq').textContent='¿Y para tomar?'}
+ else $('dq').textContent='Bebidas al toque';
+}
+document.addEventListener('input',e=>{
+ if(e.target.id==='q'){q=e.target.value;renderList()}
+ if(e.target.dataset.note!==undefined){S.orders[ot].lines[+e.target.dataset.note].note=e.target.value.slice(0,80);save()}
+});
+document.addEventListener('change',e=>{
+ if(e.target.id==='mesero'){S.orders[ot].mesero=e.target.value;save()}
+ if(e.target.id==='turno'){S.turno=e.target.value;save()}
+ if(e.target.dataset.note!==undefined)renderTicket();
+});
+
+/* ---- cobro y calificación ---- */
+const modal=$('modal'),box=$('box');
+const openModal=(h,cls='')=>{box.className='box '+cls;box.innerHTML=h;modal.classList.add('open')};
+const closeModal=()=>modal.classList.remove('open');
+function renderPay(){
+ const o=S.orders[ot];
+ openModal(`<div class="hd"><div><h3>Cobrar mesa ${esc(findItem(ot).label)}</h3><span class="mute">Factura #${String(o.no).padStart(4,'0')} · atendió ${esc(o.mesero)}</span></div><button class="x" data-act="closeModal" aria-label="Cerrar">✕</button></div>
+ <div class="big">${money(total(o))}</div>
+ <div class="fld">Método de pago<div class="opts" style="margin:4px 0 0">${['Efectivo','Nequi','Daviplata','Tarjeta'].map(t=>`<button class="pill ${pay.met===t?'on':''}" data-act="met" data-v="${t}">${t}</button>`).join('')}</div></div>
+ <label class="fld">Quién cobra en caja<select id="pcaja">${S.staff.cajeros.map(n=>`<option ${n===pay.caja?'selected':''}>${esc(n)}</option>`).join('')}</select></label>
+ <div class="act"><button class="pill" data-act="closeModal">Volver</button><button class="pill pri" data-act="paid">Confirmar pago</button></div>`);
+}
+function renderRate(){
+ const h=S.history.find(x=>x.id===rate.id);
+ openModal(`<span class="mute">Gracias por venir · Factura #${String(h.no).padStart(4,'0')}</span>
+ <h3>¿Cómo te atendió ${esc(h.cajero)} en caja?</h3><span class="mute">Tu opinión nos ayuda a mejorar</span>
+ <div class="stars">${[1,2,3,4,5].map(i=>`<button class="${i<=rate.v?'on':''}" data-act="star" data-v="${i}" aria-label="${i} estrellas">${STAR}</button>`).join('')}</div>
+ <div class="rlab">${RLAB[rate.v]}</div>
+ <div class="opts">${TAGS.map(t=>`<button class="pill ${rate.tags.includes(t)?'on':''}" data-act="tag" data-v="${esc(t)}">${t}</button>`).join('')}</div>
+ <textarea id="rcom" placeholder="¿Algo más que quieras contarnos? (opcional)">${esc(rate.c)}</textarea>
+ <div class="act"><button class="pill ghost" data-act="skipRate">Omitir</button><button class="pill pri" data-act="sendRate" ${rate.v?'':'disabled style="opacity:.45"'}>Enviar calificación</button></div>`,'rate');
+}
+function renderRatings(){
+ const H=S.history,R=H.filter(h=>h.rating);
+ const card=n=>{const r=R.filter(h=>h.cajero===n),c=r.length,avg=c?r.reduce((a,h)=>a+h.rating,0)/c:0;
+  return `<div class="card"><div class="top2"><b>${esc(n)}</b><span class="avg">${c?avg.toFixed(1).replace('.',','):'—'}<span style="color:var(--star);font-size:20px"> ★</span></span></div><span class="mute" style="font-size:13px">${c} ${c===1?'calificación':'calificaciones'}</span>
+  <div class="bars">${[5,4,3,2,1].map(s=>{const k=r.filter(h=>h.rating===s).length;return `<div><span>${s}★</span><span class="b"><i style="width:${c?k/c*100:0}%"></i></span><span>${k}</span></div>`}).join('')}</div></div>`};
+ const tags={};R.forEach(h=>h.tags.forEach(t=>tags[t]=(tags[t]||0)+1));
+ const sum=H.reduce((a,h)=>a+h.total,0),mes={};H.forEach(h=>mes[h.mesero]=(mes[h.mesero]||0)+1);
+ openModal(`<div class="hd"><div><h3>Calificaciones de caja</h3><span class="mute">${H.length} cuentas cobradas · ${money(sum)}</span></div><button class="x" data-act="closeModal" aria-label="Cerrar">✕</button></div>
+ <div class="cards">${S.staff.cajeros.map(card).join('')}</div>
+ ${Object.keys(tags).length?`<h4>Lo que más dicen</h4><div class="chips">${Object.entries(tags).sort((a,b)=>b[1]-a[1]).map(([t,k])=>`<span class="chip" style="padding-right:12px">${esc(t)} · ${k}</span>`).join('')}</div>`:''}
+ ${Object.keys(mes).length?`<h4>Mesas cobradas por mesero</h4><div class="chips">${Object.entries(mes).map(([t,k])=>`<span class="chip" style="padding-right:12px">${esc(t)} · ${k}</span>`).join('')}</div>`:''}
+ <h4>Últimos comentarios</h4>${R.filter(h=>h.comment).slice(-8).reverse().map(h=>`<div class="cm"><span class="s">${'★'.repeat(h.rating)}</span> <b>${esc(h.cajero)}</b> <span class="mute">· mesa ${esc(h.mesa)} · ${new Date(h.at).toLocaleString('es-CO',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</span><br>${esc(h.comment)}</div>`).join('')||'<p class="mute" style="font-size:14px">Todavía no hay comentarios. Aparecen cuando un cliente califica después de pagar.</p>'}
+ <div class="act" style="margin-top:16px"><button class="pill ghost" data-act="reset" id="resetb">Borrar ventas y calificaciones del demo</button></div>`);
+}
+let stab='equipo';
+function renderSettings(){
+ const lst=k=>`<div class="chips">${S.staff[k].map((n,i)=>`<span class="chip">${esc(n)}<button data-act="rmStaff" data-k="${k}" data-i="${i}" aria-label="Quitar">✕</button></span>`).join('')}</div><div class="addrow"><input id="add-${k}" placeholder="Nombre"><button class="pill" data-act="addStaff" data-k="${k}">Agregar</button></div>`;
+ openModal(`<div class="hd"><h3>Ajustes</h3><button class="x" data-act="closeModal" aria-label="Cerrar">✕</button></div>
+ <div class="seg" style="display:inline-flex;margin-bottom:14px"><button class="pill ${stab==='equipo'?'on':''}" data-act="stab" data-v="equipo">Equipo</button><button class="pill ${stab==='carta'?'on':''}" data-act="stab" data-v="carta">Carta</button></div>
+ ${stab==='equipo'?`<h4>Meseros</h4>${lst('meseros')}<h4>Caja</h4>${lst('cajeros')}`:
+ CATS.map(([k,t])=>`<h4>${t}</h4>${S.menu.filter(p=>p.cat===k).map(p=>`<div class="mrow"><span>${esc(p.name)}</span><span>${money(p.price)}</span><button data-act="rmProd" data-p="${p.id}" aria-label="Quitar">✕</button></div>`).join('')||'<p class="mute" style="font-size:14px">Sin productos</p>'}`).join('')+
+ `<h4>Agregar producto</h4><form class="addp" id="addp"><input name="name" placeholder="Nombre" required><select name="cat">${CATS.map(([k,t])=>`<option value="${k}">${t}</option>`).join('')}</select><input name="price" type="number" inputmode="numeric" min="0" step="500" placeholder="Precio" required><input name="desc" placeholder="Descripción corta (opcional)"><button class="pill pri">Agregar a la carta</button></form>`}`);
+}
+document.addEventListener('submit',e=>{
+ if(e.target.id!=='addp')return;e.preventDefault();const f=new FormData(e.target);
+ S.menu.push({id:'m'+uid(),cat:f.get('cat'),name:String(f.get('name')).trim().slice(0,60),price:Math.max(0,+f.get('price')||0),desc:String(f.get('desc')||'').trim().slice(0,90)});
+ save();renderSettings();toast('Producto agregado');
+});
+modal.addEventListener('click',e=>{if(e.target===modal&&!box.classList.contains('rate'))closeModal()});
+
+/* ---- acciones ---- */
+const A={
+ floor:b=>{floor=b.dataset.f;sel=null;renderAll()},
+ mode:b=>{edit=b.dataset.m==='editar';document.body.classList.toggle('editing',edit);sel=null;
+  b.parentNode.querySelectorAll('.pill').forEach(x=>x.classList.toggle('on',x===b));
+  $('legend').style.display=edit?'none':'';renderPlan();renderInsp()},
+ add:b=>{const f=cur(),t=b.dataset.t,id=uid();
+  if(t==='mesa'){const nums=S.floors.flatMap(f=>f.items).filter(i=>i.type==='mesa').map(i=>parseInt(i.label)||0);
+   f.items.push({id,type:'mesa',shape:b.dataset.s,label:String(Math.max(0,...nums)+1),seats:b.dataset.s==='long'?6:4,x:50,y:50})}
+  else f.items.push({id,type:t,label:ZN[t],x:50,y:50});
+  sel=id;save();renderPlan();renderInsp();toast('Arrástrala a su lugar')},
+ del:()=>{const f=cur();if(S.orders[sel]&&S.orders[sel].lines.length){toast('Esa mesa tiene un pedido abierto');return}
+  f.items=f.items.filter(i=>i.id!==sel);sel=null;save();renderPlan();renderInsp()},
+ nobg:()=>{cur().bg='';save();renderPlan()},
+ closeOrder,
+ cat:b=>{cat=b.dataset.c;q='';$('q').value='';renderList();$('plist').scrollTop=0},
+ addp:b=>addProd(b.dataset.p),
+ qty:b=>{const o=S.orders[ot],l=o.lines[+b.dataset.i];l.qty+=+b.dataset.d;if(l.sent>l.qty)l.sent=l.qty;if(l.qty<=0){o.lines.splice(+b.dataset.i,1);openNote=null}
+  if(!o.lines.length)o.at=null;save();renderList();renderTicket()},
+ note:b=>{const i=+b.dataset.i;openNote=openNote===i?null:i;renderTicket();const inp=document.querySelector(`[data-note="${i}"]`);if(inp)inp.focus()},
+ send:()=>{const o=S.orders[ot];o.lines.forEach(l=>l.sent=l.qty);save();renderTicket();toast('Pedido enviado a cocina')},
+ cobrar:()=>{pay={met:'Efectivo',caja:S.turno||S.staff.cajeros[0]||''};renderPay()},
+ met:b=>{pay.met=b.dataset.v;pay.caja=$('pcaja').value;renderPay()},
+ paid:()=>{const o=S.orders[ot],it=findItem(ot);pay.caja=$('pcaja').value;
+  const h={id:uid(),no:o.no,mesa:it.label,piso:cur().name,mesero:o.mesero,cajero:pay.caja,metodo:pay.met,total:total(o),lines:o.lines.map(l=>({n:l.name,q:l.qty,p:l.price})),at:Date.now(),rating:0,tags:[],comment:''};
+  S.history.push(h);delete S.orders[ot];save();
+  ot=null;$('drawer').classList.remove('open');$('scrim').classList.remove('open');renderPlan();
+  rate={id:h.id,v:0,tags:[],c:''};renderRate()},
+ star:b=>{rate.v=+b.dataset.v;rate.c=$('rcom').value;renderRate()},
+ tag:b=>{const t=b.dataset.v;rate.tags=rate.tags.includes(t)?rate.tags.filter(x=>x!==t):[...rate.tags,t];rate.c=$('rcom').value;renderRate()},
+ sendRate:()=>{const h=S.history.find(x=>x.id===rate.id);h.rating=rate.v;h.tags=rate.tags;h.comment=$('rcom').value.trim().slice(0,300);save();closeModal();rate=null;toast('¡Gracias por calificar!')},
+ skipRate:()=>{closeModal();rate=null;toast('Mesa liberada')},
+ ratings:renderRatings,
+ reset:b=>{if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Toca otra vez para confirmar';b.style.color='var(--bad)';return}
+  S.history=[];save();renderRatings();toast('Datos del demo borrados')},
+ settings:()=>{renderSettings()},
+ stab:b=>{stab=b.dataset.v;renderSettings()},
+ addStaff:b=>{const k=b.dataset.k,v=$('add-'+k).value.trim().slice(0,30);if(!v)return;S.staff[k].push(v);save();renderSettings();renderTop()},
+ rmStaff:b=>{const k=b.dataset.k;if(S.staff[k].length<=1){toast('Debe quedar al menos una persona');return}S.staff[k].splice(+b.dataset.i,1);save();renderSettings();renderTop()},
+ rmProd:b=>{S.menu=S.menu.filter(p=>p.id!==b.dataset.p);save();renderSettings()},
+ closeModal
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const f=A[b.dataset.act];if(f)f(b,e)});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){if(modal.classList.contains('open')&&!box.classList.contains('rate'))closeModal();else if(ot)closeOrder()}
+ if(e.key==='Enter'&&e.target.id&&e.target.id.startsWith('add-')){A.addStaff({dataset:{k:e.target.id.slice(4)}})}
+});
+setInterval(()=>{if(!edit)renderPlan()},30000);
+renderAll();
+}
+</script>
+</body>
+</html>
