@@ -310,6 +310,17 @@ input.money{font-size:24px;font-weight:700;min-height:52px}
 .shc{border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:8px;font-size:14px}
 .shc b{font-size:15px}
 .shc .ln2{color:var(--mute);margin-top:2px}
+.den{border:1px solid var(--line);border-radius:14px;padding:2px 12px 10px;margin-bottom:8px}
+.dh2{font-size:12px;font-weight:600;color:var(--mute);margin:10px 0 2px}
+.drow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(76px,auto);gap:10px;align-items:center;padding:3px 0}
+.dv{font-weight:600;white-space:nowrap}
+.ds{text-align:right;color:var(--mute);font-size:14px;white-space:nowrap}
+.den .qty{gap:4px}.den .qty button{width:42px;height:42px}
+.den .dq{width:58px;min-height:42px;padding:6px;text-align:center;font-weight:600}
+.dtot{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
+.dtot b{font-size:24px}
+details.ln2 summary{cursor:pointer;color:var(--acc);font-weight:500}
+@media(max-width:400px){.drow{grid-template-columns:minmax(0,1fr) auto;}.ds{display:none}}
 .lg2{display:grid;grid-template-columns:1fr auto;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
 .lg2 span:last-child{white-space:nowrap;color:var(--mute)}
 .menu{display:grid;gap:8px}
@@ -606,22 +617,32 @@ function afterLogin(){
  if(S.shift.user===me)toast('Tu caja sigue abierta desde '+hm(S.shift.openedAt));
  else toast('La caja la tiene '+S.shift.user+'. Puedes tomar pedidos.');
 }
+const DEN=[['b100000',100000],['b50000',50000],['b20000',20000],['b10000',10000],['b5000',5000],['b2000',2000],['b1000',1000],['m1000',1000],['m500',500],['m200',200],['m100',100],['m50',50]];
+const sumC=c=>DEN.reduce((a,[k,v])=>a+(+(c&&c[k])||0)*v,0);
+const fmtC=c=>DEN.filter(([k])=>c&&c[k]>0).map(([k,v])=>`${c[k]} × ${money(v)}${k[0]==='m'?' moneda':''}`).join(' · ');
+let D={o:{},c:{},h:{}},Dt={c:false,h:false};
+function counter(p){const c=D[p],row=([k,v])=>`<div class="drow"><span class="dv">${money(v)}</span><div class="qty"><button data-act="den" data-p="${p}" data-k="${k}" data-d="-1" aria-label="Uno menos de ${money(v)}">−</button><input class="dq" inputmode="numeric" autocomplete="off" data-den="${p}" data-k="${k}" value="${c[k]||''}" placeholder="0" aria-label="Cantidad de ${money(v)}"><button data-act="den" data-p="${p}" data-k="${k}" data-d="1" aria-label="Uno más de ${money(v)}">+</button></div><span class="ds" id="${p}-${k}">${c[k]?money(c[k]*v):''}</span></div>`;
+ return `<div class="den"><div class="dh2">Billetes</div>${DEN.filter(d=>d[0][0]==='b').map(row).join('')}<div class="dh2">Monedas</div>${DEN.filter(d=>d[0][0]==='m').map(row).join('')}<div class="dtot"><span>Total</span><b id="${p}-tot">${money(sumC(c))}</b></div></div>`}
+function denUpd(p,k){const v=DEN.find(d=>d[0]===k)[1],c=D[p],s=$(p+'-'+k);if(s)s.textContent=c[k]?money(c[k]*v):'';const t=$(p+'-tot');if(t)t.textContent=money(sumC(c));
+ if(p==='c'){Dt.c=true;closeDiff()}if(p==='h')Dt.h=true}
 function renderOpen(){
- const ho=S.handover&&S.handover.to===me?S.handover:null,other=S.handover&&!ho?S.handover:null;
+ const ho=S.handover&&S.handover.to===me?S.handover:null,other=S.handover&&!ho?S.handover:null,g=ho||other;
+ D.o=g&&g.count?{...g.count}:{};
  openModal(`<div class="hd"><div><h3>Abrir caja</h3><span class="mute">${esc(me)} · ${hm(Date.now())}</span></div><button class="x" data-act="closeModal" aria-label="Cerrar">✕</button></div>
  ${ho?`<div class="who"><span class="av">${ini(ho.from)}</span><span>${esc(ho.from)} te entregó la caja con <b>${money(ho.amount)}</b> a las ${hm(ho.at)}</span></div>`:''}
  ${other?`<p class="mute" style="font-size:14px">${esc(other.from)} dejó ${money(other.amount)} para ${esc(other.to)}. Si abres tú, esa entrega queda registrada como recibida por ti.</p>`:''}
- <label class="fld">${ho||other?'¿Cuánto dinero recibiste?':'Base inicial en efectivo'}<input id="obase" class="money" inputmode="numeric" autocomplete="off" value="${ho||other?(ho||other).amount:''}" placeholder="0"></label>
+ ${g&&g.count?'<p class="mute" style="font-size:13px;margin:0 0 8px">Ya vienen cargados los billetes y monedas que te entregaron. Cuéntalos y corrige si algo no coincide.</p>':''}
+ <div class="fld" style="margin-bottom:6px">${g?'Cuenta lo que recibiste: billetes y monedas':'Base inicial: cuenta los billetes y monedas de la caja'}</div>
+ ${counter('o')}
  <div class="act"><button class="pill ghost" data-act="closeModal">Ahora no</button><button class="pill pri" data-act="doOpen">Abrir caja</button></div>`);
- setTimeout(()=>{const i=$('obase');if(i)i.focus()},50);
 }
-let closeTo=null,cdraft={c:'',h:''};
+let closeTo=null;
 function closeDiff(){
  const el=$('cdiff');if(!el||!S.shift)return;const s=shiftSum(S.shift);
- if(cdraft.c===''){el.textContent='';el.className='rlab';return}
- const d=num(cdraft.c)-s.esperado;el.className='rlab '+(d===0?'pos':d>0?'pos':'neg');
+ if(!Dt.c){el.textContent='';el.className='rlab';return}
+ const d=sumC(D.c)-s.esperado;el.className='rlab '+(d>=0?'pos':'neg');
  el.textContent=d===0?'Cuadra exacto':d>0?'Sobrante: '+money(d):'Faltante: '+money(-d);
- const h=$('handamt');if(h&&cdraft.h==='')h.value=num(cdraft.c)||'';
+ if(closeTo&&!Dt.h){D.h={...D.c};const hb=$('hbox');if(hb)hb.innerHTML=counter('h')}
 }
 function renderClose(){
  const sh=S.shift,s=shiftSum(sh),others=S.users.map(u=>u.name).filter(n=>n!==me);
@@ -630,10 +651,11 @@ function renderClose(){
  ${METODOS.map(x=>`<div><span>Ventas ${x}</span><b>${money(s.by[x]||0)}</b></div>`).join('')}
  <div class="tt"><span>Total ventas · ${s.H.length} ${s.H.length===1?'cobro':'cobros'}</span><b>${money(s.ventas)}</b></div>
  <div class="tt"><span>Efectivo que debe haber</span><b>${money(s.esperado)}</b></div></div>
- <label class="fld">Efectivo contado en caja<input id="ccount" class="money" inputmode="numeric" autocomplete="off" value="${esc(cdraft.c)}" placeholder="0"></label>
+ <div class="fld" style="margin-bottom:6px">Cuenta el efectivo de la caja: billetes y monedas</div>
+ ${counter('c')}
  <div id="cdiff" class="rlab"></div>
  <div class="fld">¿A quién le entregas la caja?<div class="opts" style="margin:4px 0 0"><button class="pill ${closeTo===null?'on':''}" data-act="closeTo" data-v="">Nadie · cierre del día</button>${others.map(n=>`<button class="pill ${closeTo===n?'on':''}" data-act="closeTo" data-v="${esc(n)}">${esc(n)}</button>`).join('')}</div></div>
- ${closeTo?`<label class="fld">Dinero que le entregas a ${esc(closeTo)}<input id="handamt" class="money" inputmode="numeric" autocomplete="off" value="${esc(cdraft.h!==''?cdraft.h:cdraft.c)}" placeholder="0"></label>`:''}
+ ${closeTo?`<div class="fld" style="margin-bottom:6px">Billetes y monedas que le entregas a ${esc(closeTo)}</div><div id="hbox">${counter('h')}</div><div class="act" style="justify-content:flex-start;margin:0 0 12px"><button class="pill ghost" data-act="copyHand">Igual a lo contado</button></div>`:''}
  <div class="act"><button class="pill" data-act="closeModal">Volver</button><button class="pill pri" data-act="doClose">${closeTo?'Cerrar y entregar':'Cerrar caja'}</button></div>`);
  closeDiff();
 }
@@ -642,7 +664,8 @@ function renderCaja(){
  const shc=x=>{const d=x.diff;return `<div class="shc"><b>${esc(x.user)}</b> · ${dhm(x.openedAt)} – ${hm(x.closedAt)} <span class="mute">(${dur(x.closedAt-x.openedAt)})</span>
   <div class="ln2">Base ${money(x.base)}${x.from?' recibida de '+esc(x.from):''} · Ventas ${money(x.ventas)} · Debía haber ${money(x.esperado)} · Contado ${money(x.counted)}</div>
   <div class="${d===0?'pos':d>0?'pos':'neg'}" style="font-weight:600;margin-top:2px">${d===0?'Cuadró exacto':d>0?'Sobrante '+money(d):'Faltante '+money(-d)}</div>
-  <div class="ln2">${x.handedTo?'Entregó '+money(x.handedAmount)+' a '+esc(x.handedTo):'Cierre del día'}</div></div>`};
+  <div class="ln2">${x.handedTo?'Entregó '+money(x.handedAmount)+' a '+esc(x.handedTo):'Cierre del día'}</div>
+  ${x.countedCount?`<details class="ln2"><summary>Ver billetes y monedas</summary>${x.baseCount?'Base: '+(fmtC(x.baseCount)||'sin efectivo')+'<br>':''}Contado: ${fmtC(x.countedCount)||'sin efectivo'}${x.handedCount?'<br>Entregado: '+(fmtC(x.handedCount)||'sin efectivo'):''}</details>`:''}</div>`};
  openModal(`<div class="hd"><div><h3>Caja y turnos</h3><span class="mute">Apertura, cierre, entregas y horarios</span></div><button class="x" data-act="closeModal" aria-label="Cerrar">✕</button></div>
  ${sh?`<div class="who"><span class="av">${ini(sh.user)}</span><span>Abierta por <b>${esc(sh.user)}</b> desde ${hm(sh.openedAt)} · base ${money(sh.base)} · ventas ${money(s.ventas)}</span></div>
   ${sh.user===me?'<div class="act" style="margin-bottom:8px"><button class="pill pri" data-act="openClose">Cerrar caja o entregar turno</button></div>':`<p class="mute" style="font-size:14px">Solo ${esc(sh.user)} puede cerrarla o entregártela.</p>`}`
@@ -650,10 +673,8 @@ function renderCaja(){
  <h4>Cierres y entregas</h4>${S.shifts.slice(-10).reverse().map(shc).join('')||'<p class="mute" style="font-size:14px">Aún no hay cierres.</p>'}
  <h4>Horario de ingreso</h4>${S.logins.slice(-20).reverse().map(l=>`<div class="lg2"><span><b>${esc(l.user)}</b> · entró ${dhm(l.in)}</span><span>${l.out?'salió '+hm(l.out)+' · '+dur(l.out-l.in):'en turno'}</span></div>`).join('')||'<p class="mute" style="font-size:14px">Sin registros.</p>'}`);
 }
-document.addEventListener('input',e=>{
- if(e.target.id==='ccount'){cdraft.c=e.target.value.replace(/\D/g,'');closeDiff()}
- if(e.target.id==='handamt')cdraft.h=e.target.value.replace(/\D/g,'');
-});
+document.addEventListener('input',e=>{const p=e.target.dataset&&e.target.dataset.den;if(!p)return;const k=e.target.dataset.k,n=Math.min(9999,num(e.target.value));
+ D[p][k]=n;if(e.target.value!==''&&String(n)!==e.target.value)e.target.value=n||'';denUpd(p,k)});
 function renderPay(){
  const o=S.orders[ot];
  if(!S.shift){openModal(`<div class="hd"><h3>La caja está cerrada</h3><button class="x" data-act="closeModal" aria-label="Cerrar">✕</button></div><p class="mute">Abre la caja con la base inicial para poder cobrar.</p><div class="act"><button class="pill" data-act="closeModal">Volver</button><button class="pill pri" data-act="openCaja">Abrir caja</button></div>`);return}
@@ -723,18 +744,21 @@ const A={
  caja:()=>renderCaja(),
  openCaja:()=>renderOpen(),
  doOpen:()=>{if(S.shift){toast('La caja ya está abierta');closeModal();return}
-  const base=num($('obase').value),ho=S.handover;
-  S.shift={id:uid(),user:me,openedAt:Date.now(),base,from:ho?ho.from:null,expected:ho?ho.amount:null};
+  const base=sumC(D.o),ho=S.handover;
+  S.shift={id:uid(),user:me,openedAt:Date.now(),base,baseCount:{...D.o},from:ho?ho.from:null,expected:ho?ho.amount:null};
   S.handover=null;save();closeModal();renderTop();
   toast(ho&&base!==ho.amount?`Caja abierta · recibiste ${money(base)} de ${money(ho.amount)} entregados`:'Caja abierta con '+money(base))},
- openClose:()=>{closeTo=null;cdraft={c:'',h:''};renderClose()},
- closeTo:b=>{closeTo=b.dataset.v||null;renderClose();const i=$('ccount');if(i&&cdraft.c==='')i.focus()},
+ den:b=>{const p=b.dataset.p,k=b.dataset.k;D[p][k]=Math.max(0,(D[p][k]||0)+ +b.dataset.d);const i=document.querySelector(`[data-den="${p}"][data-k="${k}"]`);if(i)i.value=D[p][k]||'';denUpd(p,k)},
+ copyHand:()=>{D.h={...D.c};Dt.h=true;const hb=$('hbox');if(hb)hb.innerHTML=counter('h')},
+ openClose:()=>{closeTo=null;D.c={};D.h={};Dt={c:false,h:false};renderClose()},
+ closeTo:b=>{closeTo=b.dataset.v||null;if(closeTo&&!Dt.h)D.h={...D.c};renderClose()},
  doClose:()=>{const sh=S.shift;if(!sh||sh.user!==me)return;
-  if(cdraft.c===''){toast('Escribe el efectivo contado');$('ccount').focus();return}
-  const s=shiftSum(sh),counted=num(cdraft.c),hand=closeTo?num(cdraft.h!==''?cdraft.h:cdraft.c):0;
-  if(closeTo&&hand>counted){toast('No puedes entregar más de lo contado');return}
-  S.shifts.push({...sh,closedAt:Date.now(),ventas:s.ventas,by:s.by,cobros:s.H.length,esperado:s.esperado,counted,diff:counted-s.esperado,handedTo:closeTo,handedAmount:hand});
-  S.shift=null;S.handover=closeTo?{from:me,to:closeTo,amount:hand,at:Date.now()}:null;save();
+  if(!Dt.c){toast('Cuenta los billetes y monedas de la caja');return}
+  const s=shiftSum(sh),counted=sumC(D.c),hand=closeTo?sumC(D.h):0;
+  if(closeTo){if(hand>counted){toast('No puedes entregar más de lo contado');return}
+   const over=DEN.find(([k])=>(D.h[k]||0)>(D.c[k]||0));if(over){toast(`Entregas más ${over[0][0]==='m'?'monedas':'billetes'} de ${money(over[1])} de los que contaste`);return}}
+  S.shifts.push({...sh,closedAt:Date.now(),ventas:s.ventas,by:s.by,cobros:s.H.length,esperado:s.esperado,counted,countedCount:{...D.c},diff:counted-s.esperado,handedTo:closeTo,handedAmount:hand,handedCount:closeTo?{...D.h}:null});
+  S.shift=null;S.handover=closeTo?{from:me,to:closeTo,amount:hand,count:{...D.h},at:Date.now()}:null;save();
   const msg=closeTo?`Caja cerrada. Entregaste ${money(hand)} a ${closeTo}`:'Caja cerrada';A.logout();toast(msg)},
  floor:b=>{floor=b.dataset.f;sel=null;renderAll()},
  mode:b=>{edit=b.dataset.m==='editar';document.body.classList.toggle('editing',edit);sel=null;

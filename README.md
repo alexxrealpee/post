@@ -16,9 +16,10 @@ Los usuarios y PIN se cambian en **Ajustes → Equipo**.
 
 ## Apertura, cierre y entrega de caja
 
-- **Abrir caja.** Al entrar, si la caja está cerrada, se abre con la base inicial en efectivo. Solo quien abrió la caja puede cobrar; los demás pueden tomar pedidos.
-- **Cerrar caja.** Desde el botón «Caja»: muestra la base, las ventas por método de pago (Efectivo, Nequi, Daviplata, Tarjeta), el total y el efectivo que debe haber. Se escribe el efectivo contado y el sistema dice si cuadra, sobra o falta.
-- **Entregar el turno.** Al cerrar se elige a quién se entrega la caja (por ejemplo, Alex le entrega $ 95.000 a Angie). Cuando Angie entra, ve la entrega, confirma cuánto recibió y abre su caja con esa base.
+- **Billetes y monedas.** Todo el efectivo se cuenta por denominación en pesos colombianos: billetes de $ 100.000, 50.000, 20.000, 10.000, 5.000, 2.000 y 1.000, y monedas de $ 1.000, 500, 200, 100 y 50. Se toca + / − o se escribe la cantidad, y el total se suma solo.
+- **Abrir caja.** Al entrar, si la caja está cerrada, se abre contando los billetes y monedas de la base. Solo quien abrió la caja puede cobrar; los demás pueden tomar pedidos.
+- **Cerrar caja.** Desde el botón «Caja»: muestra la base, las ventas por método de pago (Efectivo, Nequi, Daviplata, Tarjeta), el total y el efectivo que debe haber. Se cuentan los billetes y monedas de la caja y el sistema dice si cuadra, sobra o falta.
+- **Entregar el turno.** Al cerrar se elige a quién se entrega la caja y qué billetes y monedas se le dejan (por ejemplo, Alex le entrega 4 billetes de $ 10.000, 3 de $ 5.000 y 10 monedas de $ 500 a Angie). Cuando Angie entra, ya le aparecen cargados; los cuenta, corrige si algo no coincide y abre su caja con esa base.
 - **Horario de ingreso.** Cada ingreso y salida queda registrado con la hora y el tiempo en turno.
 - En «Caja» se ven la caja abierta, los últimos cierres y entregas, y el horario de ingreso.
 
