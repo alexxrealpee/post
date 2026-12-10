@@ -119,7 +119,12 @@ body.editing .plan{touch-action:none}
 .it.escalera span{background:var(--soft);padding:0 4px;border-radius:4px}
 body.editing .it{cursor:grab}
 body.editing .it.sel{outline:2px solid var(--acc);outline-offset:6px;border-radius:14px}
-body:not(.editing) .it.zone{pointer-events:none}
+body:not(.editing) .it.zone:not(.caja){pointer-events:none}
+.it.caja{cursor:pointer;line-height:1.15}
+.it.caja small{display:block;font-size:11px;font-weight:500;color:var(--mute)}
+body:not(.editing) .it.caja:hover{border-color:var(--acc)}
+.it.caja.busy{background:var(--ink);color:var(--bg)}
+.it.caja.busy small{color:var(--bg);opacity:.8}
 .sample{font-size:13px;color:var(--mute);margin:10px 2px 0}
 </style>
 <main>
@@ -136,7 +141,7 @@ body:not(.editing) .it.zone{pointer-events:none}
     <button class="pill ghost" data-act="nobg" id="nobg">Quitar foto</button>
   </div>
   <div class="insp" id="insp"></div>
-  <div class="legend" id="legend"><span><i></i>Libre</span><span><i class="b"></i>Con pedido</span><span>Toca una mesa para tomar el pedido</span></div>
+  <div class="legend" id="legend"><span><i></i>Libre</span><span><i class="b"></i>Con pedido</span><span>Toca una mesa o la caja para tomar el pedido</span></div>
   <div class="planwrap"><div class="plan" id="plan"></div></div>
   <p class="sample">«Pollo Crocante» es un restaurante de ejemplo: plano, carta, ilustraciones y equipo son de demo. Cambia todo en «Editar plano» y en Ajustes; se guarda en este dispositivo.</p>
 </main>
@@ -351,6 +356,7 @@ if(!S.users.some(u=>u.name===me))me=null;
 let pickU=null,pin='';
 const cur=()=>S.floors.find(f=>f.id===floor)||S.floors[0];
 const findItem=id=>{for(const f of S.floors){const it=f.items.find(i=>i.id===id);if(it)return it}};
+const place=it=>it.type==='caja'?'Pedido en caja':'Mesa '+it.label;
 const total=o=>o?o.lines.reduce((a,l)=>a+l.price*l.qty,0):0;
 const hm=t=>new Date(t).toLocaleTimeString('es-CO',{hour:'numeric',minute:'2-digit'});
 const dhm=t=>new Date(t).toLocaleString('es-CO',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
@@ -403,6 +409,7 @@ function renderPlan(){
  const now=Date.now();
  p.innerHTML=f.items.map(it=>{
   const pos=`left:${it.x}%;top:${it.y}%`;
+  if(it.type==='caja'){const o=S.orders[it.id],busy=o&&o.lines.length;return `<button class="it zone caja ${busy?'busy':''} ${sel===it.id?'sel':''}" data-id="${it.id}" style="${pos}" aria-label="Pedido en caja"><span>${esc(it.label)}</span><small>${busy?money(total(o)):'Pedido aquí'}</small></button>`}
   if(it.type!=='mesa')return `<div class="it zone ${it.type} ${sel===it.id?'sel':''}" data-id="${it.id}" style="${pos}"><span>${esc(it.label)}</span></div>`;
   const o=S.orders[it.id],busy=o&&o.lines.length,mins=busy&&o.at?Math.floor((now-o.at)/60000):null;
   return `<button class="it mesa ${it.shape} ${busy?'busy':''} ${sel===it.id?'sel':''}" data-id="${it.id}" style="${pos}" aria-label="Mesa ${esc(it.label)}">${chairs(it)}<span class="tb">${busy&&mins!==null?`<span class="tm">${mins} min</span>`:''}<b>${esc(it.label)}</b><small>${busy?money(total(o)):it.seats+' puestos'}</small></span></button>`;
@@ -434,7 +441,7 @@ plan.addEventListener('pointerup',endDrag);plan.addEventListener('pointercancel'
 plan.addEventListener('click',e=>{
  const el=e.target.closest('.it');
  if(edit){if(!el){sel=null;renderPlan();renderInsp()}return}
- if(el&&el.classList.contains('mesa'))openOrder(el.dataset.id);
+ if(el&&(el.classList.contains('mesa')||el.classList.contains('caja')))openOrder(el.dataset.id);
 });
 $('insp').addEventListener('input',e=>{
  const it=findItem(sel);if(!it)return;
@@ -482,7 +489,7 @@ function renderTicket(){
 }
 function renderOrder(){
  const it=findItem(ot),o=S.orders[ot];
- $('drawer').innerHTML=`<div class="dh"><div><h2>Mesa ${esc(it.label)}</h2><span class="f" id="fno"></span></div>
+ $('drawer').innerHTML=`<div class="dh"><div><h2>${esc(place(it))}</h2><span class="f" id="fno"></span></div>
  <select id="mesero" aria-label="Mesero">${S.staff.meseros.map(n=>`<option ${n===o.mesero?'selected':''}>${esc(n)}</option>`).join('')}</select>
  <button class="x" data-act="closeOrder" aria-label="Cerrar">✕</button></div>
  <div class="mn"><input id="q" type="search" placeholder="Buscar en la carta…" autocomplete="off"><div class="cats" id="cats"></div></div>
@@ -574,7 +581,7 @@ function renderPay(){
  const o=S.orders[ot];
  if(!S.shift){openModal(`<div class="hd"><h3>La caja está cerrada</h3><button class="x" data-act="closeModal" aria-label="Cerrar">✕</button></div><p class="mute">Abre la caja con la base inicial para poder cobrar.</p><div class="act"><button class="pill" data-act="closeModal">Volver</button><button class="pill pri" data-act="openCaja">Abrir caja</button></div>`);return}
  if(S.shift.user!==me){openModal(`<div class="hd"><h3>La caja la tiene ${esc(S.shift.user)}</h3><button class="x" data-act="closeModal" aria-label="Cerrar">✕</button></div><p class="mute">Solo ${esc(S.shift.user)} puede cobrar. Para cobrar tú, ${esc(S.shift.user)} debe cerrar su caja y entregártela desde «Caja».</p><div class="act"><button class="pill" data-act="closeModal">Entendido</button></div>`);return}
- openModal(`<div class="hd"><div><h3>Cobrar mesa ${esc(findItem(ot).label)}</h3><span class="mute">Factura #${String(o.no).padStart(4,'0')} · atendió ${esc(o.mesero)}</span></div><button class="x" data-act="closeModal" aria-label="Cerrar">✕</button></div>
+ openModal(`<div class="hd"><div><h3>Cobrar · ${esc(place(findItem(ot)))}</h3><span class="mute">Factura #${String(o.no).padStart(4,'0')} · atendió ${esc(o.mesero)}</span></div><button class="x" data-act="closeModal" aria-label="Cerrar">✕</button></div>
  <div class="big">${money(total(o))}</div>
  <div class="fld">Método de pago<div class="opts" style="margin:4px 0 0">${['Efectivo','Nequi','Daviplata','Tarjeta'].map(t=>`<button class="pill ${pay.met===t?'on':''}" data-act="met" data-v="${t}">${t}</button>`).join('')}</div></div>
  <div class="who"><span class="av">${ini(me)}</span><span>Cobra en caja: <b>${esc(me)}</b></span></div>
@@ -602,7 +609,7 @@ function renderRatings(){
  <div class="cards">${names.map(card).join('')}</div>
  ${Object.keys(tags).length?`<h4>Lo que más dicen</h4><div class="chips">${Object.entries(tags).sort((a,b)=>b[1]-a[1]).map(([t,k])=>`<span class="chip" style="padding-right:12px">${esc(t)} · ${k}</span>`).join('')}</div>`:''}
  ${Object.keys(mes).length?`<h4>Mesas cobradas por mesero</h4><div class="chips">${Object.entries(mes).map(([t,k])=>`<span class="chip" style="padding-right:12px">${esc(t)} · ${k}</span>`).join('')}</div>`:''}
- <h4>Últimos comentarios</h4>${R.filter(h=>h.comment).slice(-8).reverse().map(h=>`<div class="cm"><span class="s">${'★'.repeat(h.rating)}</span> <b>${esc(h.cajero)}</b> <span class="mute">· mesa ${esc(h.mesa)} · ${new Date(h.at).toLocaleString('es-CO',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</span><br>${esc(h.comment)}</div>`).join('')||'<p class="mute" style="font-size:14px">Todavía no hay comentarios. Aparecen cuando un cliente califica después de pagar.</p>'}
+ <h4>Últimos comentarios</h4>${R.filter(h=>h.comment).slice(-8).reverse().map(h=>`<div class="cm"><span class="s">${'★'.repeat(h.rating)}</span> <b>${esc(h.cajero)}</b> <span class="mute">· ${h.caja?'en caja':'mesa '+esc(h.mesa)} · ${new Date(h.at).toLocaleString('es-CO',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</span><br>${esc(h.comment)}</div>`).join('')||'<p class="mute" style="font-size:14px">Todavía no hay comentarios. Aparecen cuando un cliente califica después de pagar.</p>'}
  <div class="act" style="margin-top:16px"><button class="pill ghost" data-act="reset">Borrar ventas, cierres y calificaciones del demo</button></div>`);
 }
 let stab='equipo';
@@ -672,7 +679,7 @@ const A={
  cobrar:()=>{pay={met:'Efectivo'};renderPay()},
  met:b=>{pay.met=b.dataset.v;renderPay()},
  paid:()=>{const o=S.orders[ot],it=findItem(ot);
-  const h={id:uid(),shift:S.shift.id,no:o.no,mesa:it.label,piso:cur().name,mesero:o.mesero,cajero:me,metodo:pay.met,total:total(o),lines:o.lines.map(l=>({n:l.name,q:l.qty,p:l.price})),at:Date.now(),rating:0,tags:[],comment:''};
+  const h={id:uid(),shift:S.shift.id,no:o.no,mesa:it.label,caja:it.type==='caja',piso:cur().name,mesero:o.mesero,cajero:me,metodo:pay.met,total:total(o),lines:o.lines.map(l=>({n:l.name,q:l.qty,p:l.price})),at:Date.now(),rating:0,tags:[],comment:''};
   S.history.push(h);delete S.orders[ot];save();
   ot=null;$('drawer').classList.remove('open');$('scrim').classList.remove('open');renderPlan();
   rate={id:h.id,v:0,tags:[],c:''};renderRate()},
