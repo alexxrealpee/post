@@ -25,7 +25,7 @@ Los usuarios y PIN se cambian en **Ajustes → Equipo**.
 
 ## Qué hace
 
-- **Plano del local por pisos.** Arranca con un piso (mesas, sillas, caja, cocina, baño, entrada y escalera) y se agregan todos los pisos que se quiera desde «Editar plano» (+ Piso) o en **Ajustes → Pisos**, donde también se renombran (por ejemplo «Terraza») o se quitan.
+- **Plano del local por pisos.** Arranca con un piso (mesas, sillas, caja, cocina, baño, entrada y escalera) y se agregan todos los pisos que se quiera desde «Editar plano» (+ Piso) o en **Ajustes → Pisos**, donde también se renombran (por ejemplo «Terraza»). Para quitar un piso: en «Editar plano», botón **Quitar este piso** (pide confirmación), o en Ajustes → Pisos con **Quitar**. No deja quitar el último piso ni uno con un pedido abierto.
 - **Editar plano.** Se arrastra cada mesa a su lugar real; se cambia número, puestos y forma (redonda, cuadrada, larga). Se puede subir una foto del piso como fondo.
 - **Carta con imágenes.** Pollo, Combos, Adicionales, Bebidas y Postres, cada producto con su ilustración. En **Ajustes → Carta** se le pone la foto real a cada producto y se agregan o quitan productos.
 - **Pedido en caja.** Al tocar la caja en el plano se toma un pedido directo en caja (para llevar o del mostrador), con la misma carta y el mismo cobro.
