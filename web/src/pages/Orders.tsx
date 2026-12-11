@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Plus, Store, ShoppingBag, Bike, LayoutGrid, Clock } from 'lucide-react';
-import { ORDER_TYPE_LABEL, DELIVERY_STATUS_LABEL, money, type OrderType, type DeliveryStatus } from '@pos/shared';
+import { ORDER_TYPE_LABEL, DELIVERY_STATUS_LABEL, ORDER_STATUS_LABEL, money, type OrderType, type DeliveryStatus, type Customer } from '@pos/shared';
 import { useStore } from '../store';
 import { useNav } from '../App';
 import { Modal, Light, fmtTime, fmtMin } from '../ui';
@@ -13,7 +13,9 @@ export function OrdersPage() {
   const [filter, setFilter] = useState<'all' | OrderType>('all');
   const [view, setView] = useState<'open' | 'paid'>('open');
   const [creating, setCreating] = useState(false);
-  const list = s.orders.filter(o => (view === 'open' ? o.status === 'open' : o.status !== 'open') && (filter === 'all' || o.type === filter)).sort((a, b) => view === 'open' ? a.createdAt - b.createdAt : b.createdAt - a.createdAt);
+  // Una venta pagada con productos aún en cocina sigue visible hasta entregarse.
+  const pendingDelivery = (o: typeof s.orders[number]) => o.status === 'paid' && o.items.some(i => ['sent', 'preparing', 'ready'].includes(i.status));
+  const list = s.orders.filter(o => (view === 'open' ? o.status === 'open' || pendingDelivery(o) : o.status !== 'open' && !pendingDelivery(o)) && (filter === 'all' || o.type === filter)).sort((a, b) => view === 'open' ? a.createdAt - b.createdAt : b.createdAt - a.createdAt);
   const counts = (t: OrderType) => s.orders.filter(o => o.status === 'open' && o.type === t).length;
 
   return (
@@ -37,7 +39,9 @@ export function OrdersPage() {
               <div className="row between"><b style={{ font: '700 16px var(--title)' }}>{tableName(o)}</b><span className="mono">{money(f.total)}</span></div>
               <div className="row wrap gap4">
                 <span className="chip">{ORDER_TYPE_LABEL[o.type]}</span>
-                {o.status !== 'open' && <span className={'chip ' + (o.status === 'paid' ? 'ok' : 'bad')}>{o.status === 'paid' ? 'Pagado' : 'Anulado'}</span>}
+                {o.status !== 'open' && <span className={'chip ' + (o.status === 'paid' ? 'ok' : o.status === 'credit' ? 'warn' : 'bad')}>{o.status === 'credit' ? 'Saldo por cobrar' : ORDER_STATUS_LABEL[o.status]}</span>}
+                {pendingDelivery(o) && <span className="chip accent">Por entregar</span>}
+                {o.split && <span className="chip">Dividida</span>}
                 {o.waiterId && <span className="chip">{emp(o.waiterId)}</span>}
                 {cu && <span className="chip">{cu.name}</span>}
                 {o.delivery && <span className="chip accent">{DELIVERY_STATUS_LABEL[o.delivery.status]}</span>}
@@ -68,11 +72,11 @@ export function OrdersPage() {
 function NewOrder({ onClose, onTable, onCreated }: { onClose: () => void; onTable: () => void; onCreated: (id: string) => void }) {
   const { act } = useStore();
   const [type, setType] = useState<OrderType | null>(null);
-  const [customer, setCustomer] = useState<string | null>(null);
+  const [customer, setCustomer] = useState<Customer | null>(null);
   const [pickup, setPickup] = useState(20);
   const [note, setNote] = useState('');
   const create = async (t: OrderType) => {
-    const body: any = { type: t, customerId: customer, note };
+    const body: any = { type: t, customerId: customer?.id || null, note };
     if (t === 'takeaway' && pickup) body.pickupAt = Date.now() + pickup * 60000;
     const r = await act('POST', '/orders', body); if (r) onCreated(r.id);
   };

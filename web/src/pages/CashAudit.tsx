@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pencil, BadgeCheck, Undo2, Ban } from 'lucide-react';
+import { Pencil, BadgeCheck, Undo2, Ban, List as ListIcon } from 'lucide-react';
 import { money, countTotal, DENOMINATIONS, type Counts, type CashCount, type Payment, type AuditEntry } from '@pos/shared';
 import { useStore } from '../store';
 import { Modal, DenomCounter, MoneyInput, ReasonModal, fmtDateTime, fmtTime } from '../ui';
@@ -18,6 +18,7 @@ export default function CashAuditPage() {
   const [vp, setVp] = useState<Payment | null>(null);
   const [rf, setRf] = useState<Payment | null>(null);
   const [log, setLog] = useState<AuditEntry[]>([]);
+  const [moves, setMoves] = useState<string | null>(null);
   useEffect(() => { if (tab === 'log') api('GET', '/audit?limit=300').then(setLog).catch(() => setLog([])) }, [tab, s.rev]);
   const shifts = s.shifts.slice().sort((a, b) => b.openedAt - a.openedAt);
   const electronic = s.payments.filter(p => p.lines.some(l => l.kind !== 'cash')).sort((a, b) => b.createdAt - a.createdAt);
@@ -45,6 +46,7 @@ export default function CashAuditPage() {
                   <td className="right mono">{x.closing ? money(x.closing.total) : '—'}{x.closing?.edits.length ? <span className="chip warn">corregido</span> : null}</td>
                   <td className="right">{x.closing ? <Diff v={x.diff || 0} /> : '—'}</td>
                   <td className="right nowrap">
+                    <button className="btn sm ghost" onClick={() => setMoves(x.id)}><ListIcon size={13} />Movimientos</button>
                     <button className="btn sm ghost" title="Corregir base" onClick={() => setEdit({ title: `Base de ${emp(x.cashierId)}`, body: { shiftId: x.id, which: 'opening' }, count: x.opening })}><Pencil size={13} />Base</button>
                     {x.closing && <button className="btn sm ghost" onClick={() => setEdit({ title: `Cierre de ${emp(x.cashierId)}`, body: { shiftId: x.id, which: 'closing' }, count: x.closing! })}><Pencil size={13} />Cierre</button>}
                   </td>
@@ -109,6 +111,7 @@ export default function CashAuditPage() {
       {edit && <EditCount {...edit} onClose={() => setEdit(null)} onSave={async (counts, reason) => { if (await act('POST', '/cash/edit-count', { ...edit.body, counts, reason }, 'Arqueo corregido y registrado en auditoría')) setEdit(null) }} />}
       {vp && <ReasonModal title={`Anular pago de ${money(vp.amount)}`} danger confirm="Anular pago" hint="Solo se puede anular mientras el turno del cajero siga abierto. El pedido vuelve a quedar con saldo." onClose={() => setVp(null)} onConfirm={async r => { if (await act('POST', `/payments/${vp.id}/void`, { reason: r }, 'Pago anulado')) setVp(null) }} />}
       {rf && <RefundModal p={rf} onClose={() => setRf(null)} />}
+      {moves && <MovesModal id={moves} onClose={() => setMoves(null)} />}
     </div>
   );
 }
@@ -151,6 +154,28 @@ function RefundModal({ p, onClose }: { p: Payment; onClose: () => void }) {
         <label className="field"><span>Se devuelve por</span><select className="input" value={m} onChange={e => setM(e.target.value)}>{s.settings.paymentMethods.filter(x => x.active).map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
         <label className="field"><span>Motivo</span><input className="input" value={r} onChange={e => setR(e.target.value)} /></label>
       </div>
+    </Modal>
+  );
+}
+
+function MovesModal({ id, onClose }: { id: string; onClose: () => void }) {
+  const [d, setD] = useState<any>(null);
+  useEffect(() => { api('GET', `/cash/shifts/${id}/moves`).then(setD).catch(() => setD({ pays: [], refunds: [], base: 0, expected: 0 })) }, [id]);
+  return (
+    <Modal size="wide" title="Movimientos de caja del turno" onClose={onClose}>
+      {!d ? 'Cargando…' : <div className="col gap12">
+        <div className="row wrap"><span className="chip">Base contada {money(d.base)}</span><span className="chip accent">Efectivo esperado {money(d.expected)}</span></div>
+        <div className="scroll-x"><table className="table small">
+          <thead><tr><th>Hora</th><th>Pedido</th><th>Métodos</th><th className="right">Recibido</th><th className="right">Cambio</th><th className="right">Neto en caja</th></tr></thead>
+          <tbody>{d.pays.map((p: any) => <tr key={p.id} style={{ opacity: p.status === 'ok' ? 1 : .5 }}>
+            <td>{fmtTime(p.at)}</td><td>#{p.order}{p.kind === 'abono' ? ' · abono' : ''}{p.label ? ` · ${p.label}` : ''}</td>
+            <td>{p.lines.map((l: any) => `${l.method} ${money(l.amount)}`).join(' + ')}{p.status !== 'ok' && <span className="chip bad">Anulado</span>}</td>
+            <td className="right mono">{p.received ? money(p.received) : '—'}</td><td className="right mono">{p.change ? money(p.change) : '—'}</td><td className="right mono"><b>{money(p.cashNet)}</b></td>
+          </tr>)}
+          {d.refunds.map((f: any) => <tr key={f.id}><td>{fmtTime(f.at)}</td><td>#{f.order} · reembolso</td><td>{f.reason}</td><td /><td /><td className="right mono" style={{ color: 'var(--bad)' }}>{f.kind === 'cash' ? '−' + money(f.amount) : '—'}</td></tr>)}</tbody>
+        </table></div>
+        {d.pays.length === 0 && <div className="faint">Sin cobros en este turno.</div>}
+      </div>}
     </Modal>
   );
 }

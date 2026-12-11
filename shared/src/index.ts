@@ -19,26 +19,31 @@ export type Permission =
   | 'menu.manage'
   | 'floor.manage'
   | 'customers.manage'
-  | 'settings.manage';
+  | 'settings.manage'
+  | 'debts.authorize'    // autorizar cuentas por cobrar (dejar saldo pendiente)
+  | 'inventory.manage';  // existencias, entradas y ajustes de inventario
 
 export const ALL_PERMISSIONS: Permission[] = [
   'orders.take', 'orders.charge', 'orders.cancelSent', 'kitchen.work', 'cash.operate', 'cash.audit',
   'payments.void', 'reports.view', 'employees.manage', 'menu.manage', 'floor.manage', 'customers.manage', 'settings.manage',
+  'debts.authorize', 'inventory.manage',
 ];
 export const PERMISSION_LABEL: Record<Permission, string> = {
   'orders.take': 'Tomar pedidos', 'orders.charge': 'Cobrar', 'orders.cancelSent': 'Cancelar productos enviados',
   'kitchen.work': 'Trabajar en cocina', 'cash.operate': 'Abrir, cerrar y entregar caja', 'cash.audit': 'Ver arqueos y diferencias',
   'payments.void': 'Anular pagos y reembolsar', 'reports.view': 'Ver reportes y finanzas', 'employees.manage': 'Administrar empleados',
   'menu.manage': 'Administrar la carta', 'floor.manage': 'Organizar el plano', 'customers.manage': 'Administrar clientes',
-  'settings.manage': 'Configuración del restaurante',
+  'settings.manage': 'Configuración del restaurante', 'debts.authorize': 'Autorizar cuentas por cobrar',
+  'inventory.manage': 'Administrar inventario',
 };
 
 export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   owner: [...ALL_PERMISSIONS],
   admin: ['orders.take', 'orders.charge', 'orders.cancelSent', 'kitchen.work', 'cash.operate', 'cash.audit', 'payments.void',
-    'reports.view', 'menu.manage', 'floor.manage', 'customers.manage'],
+    'reports.view', 'menu.manage', 'floor.manage', 'customers.manage', 'debts.authorize', 'inventory.manage'],
   cashier: ['orders.take', 'orders.charge', 'cash.operate', 'customers.manage'],
-  waiter: ['orders.take', 'customers.manage'],
+  // El mesero puede buscar y registrar clientes en sus pedidos, pero no administrar la base completa.
+  waiter: ['orders.take'],
   kitchen: ['kitchen.work'],
 };
 
@@ -72,7 +77,14 @@ export interface Product {
   variants: Variant[]; addons: Addon[]; isCombo: boolean; comboItems: string; thresholds: Thresholds | null;
   ryycoId: string | null; // para sincronizar con la carta de RYYCO sin duplicar
   illustration?: string;
+  /** Inventario por unidad de producto. Si trackStock es falso no se controla. */
+  trackStock: boolean; stock: number; lowStock: number;
 }
+export type StockReason = 'sale' | 'cancel_return' | 'waste' | 'entry' | 'adjust';
+export const STOCK_REASON_LABEL: Record<StockReason, string> = {
+  sale: 'Venta', cancel_return: 'Devuelto por cancelación', waste: 'Pérdida', entry: 'Entrada', adjust: 'Ajuste',
+};
+export interface StockMove { id: string; productId: string; name: string; qty: number; after: number; reason: StockReason; orderId: string | null; note: string; by: string; at: number }
 
 export interface FloorItem {
   id: string; type: 'mesa' | 'caja' | 'cocina' | 'bano' | 'entrada' | 'escalera';
@@ -80,10 +92,17 @@ export interface FloorItem {
 }
 export interface Floor { id: string; name: string; bg: string | null; items: FloorItem[]; order: number }
 
+export type DocType = 'CC' | 'CE' | 'NIT' | 'TI' | 'PAS' | 'PPT';
+export const DOC_TYPE_LABEL: Record<DocType, string> = { CC: 'Cédula de ciudadanía', CE: 'Cédula de extranjería', NIT: 'NIT', TI: 'Tarjeta de identidad', PAS: 'Pasaporte', PPT: 'Permiso de protección temporal' };
 export interface Customer {
   id: string; name: string; phone: string; address: string; reference: string; notes: string;
+  docType: DocType | ''; docNumber: string;
   createdAt: number; createdBy: string; ryycoId: string | null;
 }
+/** Comprobante: simple (consumidor final) o con datos del cliente (exige identificación). */
+export type ReceiptType = 'simple' | 'nominal';
+export const RECEIPT_LABEL: Record<ReceiptType, string> = { simple: 'Comprobante simple', nominal: 'Comprobante con datos del cliente' };
+export const normDoc = (v: unknown) => String(v ?? '').toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 20);
 
 export type OrderType = 'table' | 'takeaway' | 'delivery' | 'counter';
 export const ORDER_TYPE_LABEL: Record<OrderType, string> = {
@@ -102,6 +121,8 @@ export interface OrderItem {
   deliveredAt: number | null; preparedBy: string | null;
   cancel: { by: string; at: number; reason: string } | null;
   thresholds: Thresholds;
+  /** Ya descontó inventario (una sola vez por producto vendido). */
+  stockApplied?: boolean;
 }
 export interface Ticket {
   id: string; seq: number; orderId: string; kind: 'initial' | 'additional' | 'cancel';
@@ -114,13 +135,21 @@ export type DeliveryStatus = 'pending' | 'preparing' | 'on_the_way' | 'delivered
 export const DELIVERY_STATUS_LABEL: Record<DeliveryStatus, string> = {
   pending: 'Pendiente', preparing: 'Preparando', on_the_way: 'En camino', delivered: 'Entregado', failed: 'No entregado',
 };
+/** División de la cuenta. Cada parte es una cuenta independiente dentro del mismo pedido. */
+export type SplitMode = 'equal' | 'items' | 'custom';
+export const SPLIT_MODE_LABEL: Record<SplitMode, string> = { equal: 'Partes iguales', items: 'Por productos', custom: 'Valores personalizados' };
+export interface SplitPart { id: string; label: string; amount: number; items: { itemId: string; name: string; units: number; amount: number }[] }
+export interface Split { mode: SplitMode; base: number; parts: SplitPart[]; at: number; by: string }
+export type OrderStatus = 'open' | 'paid' | 'cancelled' | 'credit';
+export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = { open: 'Abierto', paid: 'Pagado', cancelled: 'Anulado', credit: 'Cerrado con saldo por cobrar' };
 export interface Order {
-  id: string; number: number; type: OrderType; status: 'open' | 'paid' | 'cancelled';
+  id: string; number: number; type: OrderType; status: OrderStatus;
   floorId: string | null; tableId: string | null; waiterId: string | null; customerId: string | null;
   createdAt: number; createdBy: string; firstSentAt: number | null; servedAt: number | null; paidAt: number | null;
   pickupAt: number | null;
   delivery: { address: string; reference: string; phone: string; fee: number; status: DeliveryStatus; courier: string } | null;
   items: OrderItem[]; note: string;
+  receiptType?: ReceiptType; split?: Split | null; quick?: boolean;
 }
 
 export type PaymentKind = 'cash' | 'debit' | 'credit' | 'wallet' | 'transfer' | 'other';
@@ -131,6 +160,13 @@ export interface Payment {
   amount: number; lines: PaymentLine[]; cashReceived: number; change: number;
   status: 'ok' | 'voided'; voided: { by: string; at: number; reason: string } | null;
   splitLabel: string; idempotencyKey: string;
+  /** Parte de la cuenta dividida que paga, o cuenta por cobrar que abona. */
+  partId?: string | null; receivableId?: string | null;
+}
+/** Cuenta por cobrar: saldo que un administrador autorizó dejar pendiente. No es dinero en caja. */
+export interface Receivable {
+  id: string; orderId: string; orderNumber: number; customerId: string; amount: number; reason: string;
+  requestedBy: string; authorizedBy: string; at: number; status: 'open' | 'paid'; paidAt: number | null;
 }
 export interface Refund {
   id: string; paymentId: string; orderId: string; amount: number; methodId: string; kind: PaymentKind;
@@ -184,6 +220,7 @@ export interface ClientState {
   pendingHandoverForMe: { id: string; fromId: string; at: number } | null;
   shifts: Shift[]; handovers: Handover[]; // vacíos salvo cash.audit
   ratings: Rating[]; notifications: Notification[];
+  receivables: Receivable[]; stockMoves: StockMove[];
 }
 
 // ---------- utilidades ----------
@@ -204,3 +241,19 @@ export function lightFor(minutes: number, t: Thresholds): Light {
 }
 /** Un producto bloquea el cobro si va a cocina/bar y no se ha enviado. */
 export function blocksCharge(i: Pick<OrderItem, 'status' | 'station'>) { return i.status === 'pending' && i.station !== 'direct' }
+
+/** Saldo de cada parte de una cuenta dividida y lo que no quedó asignado. */
+export function splitStatus(o: Pick<Order, 'split' | 'items' | 'delivery' | 'id'>, payments: Pick<Payment, 'orderId' | 'status' | 'amount' | 'partId' | 'lines'>[]) {
+  const ok = payments.filter(p => p.orderId === o.id && p.status === 'ok');
+  const total = orderTotal(o), paid = ok.reduce((a, p) => a + p.amount, 0);
+  const parts = (o.split?.parts || []).map(pt => {
+    const ps = ok.filter(p => p.partId === pt.id);
+    const pp = ps.reduce((a, p) => a + p.amount, 0);
+    const status: 'pending' | 'partial' | 'paid' = pp <= 0 ? 'pending' : pp >= pt.amount ? 'paid' : 'partial';
+    return { ...pt, paid: pp, due: Math.max(0, pt.amount - pp), status, methods: [...new Set(ps.flatMap(p => p.lines.map(l => l.methodName)))] };
+  });
+  const due = Math.max(0, total - paid);
+  const unassigned = Math.max(0, due - parts.reduce((a, p) => a + p.due, 0));
+  return { total, paid, due, parts, unassigned, donePeople: parts.filter(p => p.status === 'paid').length };
+}
+export const PART_STATUS_LABEL = { pending: 'Pendiente', partial: 'Pago parcial', paid: 'Pagado' } as const;

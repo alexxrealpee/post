@@ -1,8 +1,8 @@
 // Reglas del negocio. Cada función corre dentro de mutate() y valida todo del lado del servidor.
 import {
   type Order, type OrderItem, type OrderType, type Ticket, type Payment, type PaymentLine, type Shift, type Handover,
-  type Counts, type CashCount, type Station, type Thresholds, type Notification, type Role, type Product,
-  DENOMINATIONS, countTotal, itemTotal, orderTotal, blocksCharge,
+  type Counts, type CashCount, type Station, type Thresholds, type Notification, type Role, type Product, type StockReason,
+  DENOMINATIONS, countTotal, itemTotal, orderTotal, blocksCharge, splitStatus,
 } from '@pos/shared';
 import { uid, audit, HttpError, type RestaurantData } from './store.js';
 import { can, need, type Ctx } from './auth.js';
@@ -15,8 +15,8 @@ export function notify(r: RestaurantData, n: Omit<Notification, 'id' | 'at' | 'r
   r.notifications.push({ id: uid('n_'), at: Date.now(), readBy: [], ...n });
   if (r.notifications.length > 3000) r.notifications.splice(0, r.notifications.length - 3000);
 }
-const findOrder = (r: RestaurantData, id: string) => { const o = r.orders.find(x => x.id === id); if (!o) throw new HttpError(404, 'NO_ORDER', 'Pedido no encontrado'); return o };
-const openOrder = (r: RestaurantData, id: string) => { const o = findOrder(r, id); if (o.status !== 'open') throw bad('ORDER_CLOSED', 'El pedido ya está cerrado'); return o };
+export const findOrder = (r: RestaurantData, id: string) => { const o = r.orders.find(x => x.id === id); if (!o) throw new HttpError(404, 'NO_ORDER', 'Pedido no encontrado'); return o };
+export const openOrder = (r: RestaurantData, id: string) => { const o = findOrder(r, id); if (o.status !== 'open') throw bad('ORDER_CLOSED', 'El pedido ya está cerrado'); return o };
 // Los reembolsos no reabren el saldo del pedido: se registran aparte para el reporte y la caja.
 export const paidAmount = (r: RestaurantData, o: Order) => r.payments.filter(p => p.orderId === o.id && p.status === 'ok').reduce((a, p) => a + p.amount, 0);
 export const balance = (r: RestaurantData, o: Order) => Math.max(0, orderTotal(o) - paidAmount(r, o));
@@ -27,6 +27,35 @@ function stationOf(r: RestaurantData, p: Product): Station {
 }
 function thresholdsOf(r: RestaurantData, p: Product): Thresholds {
   return p.thresholds || r.categories.find(c => c.id === p.categoryId)?.thresholds || r.settings.thresholds;
+}
+
+// ---------------- inventario ----------------
+export function stockMove(r: RestaurantData, ctx: Ctx, p: Product, qty: number, reason: StockReason, orderId: string | null, note = '') {
+  if (qty) p.stock = Math.round((p.stock + qty) * 1000) / 1000;
+  r.stockMoves.push({ id: uid('sm_'), productId: p.id, name: p.name, qty, after: p.stock, reason, orderId, note, by: ctx.me.id, at: Date.now() });
+  if (r.stockMoves.length > 20000) r.stockMoves.splice(0, r.stockMoves.length - 20000);
+  if (p.trackStock) {
+    if (p.stock <= 0 && p.available) { p.available = false; notify(r, { toEmployeeId: null, toRole: 'owner', kind: 'stock.out', text: `${p.name} se agotó y quedó marcado como no disponible`, orderId }) }
+    else if (qty < 0 && p.stock > 0 && p.stock <= p.lowStock && p.stock - qty > p.lowStock) notify(r, { toEmployeeId: null, toRole: 'owner', kind: 'stock.low', text: `Quedan ${p.stock} de ${p.name}`, orderId });
+  }
+}
+/** Unidades apartadas en pedidos abiertos que todavía no descuentan inventario. */
+function reserved(r: RestaurantData, productId: string) {
+  return r.orders.filter(o => o.status === 'open').reduce((a, o) => a + o.items.filter(i => i.productId === productId && i.status === 'pending').reduce((x, i) => x + i.qty, 0), 0);
+}
+/** Descuenta inventario una sola vez por producto vendido (marca stockApplied). */
+function applyStock(r: RestaurantData, ctx: Ctx, o: Order, items: OrderItem[]) {
+  for (const i of items) {
+    if (i.stockApplied) continue;
+    const p = r.products.find(x => x.id === i.productId);
+    i.stockApplied = true;
+    if (p?.trackStock) stockMove(r, ctx, p, -i.qty, 'sale', o.id);
+  }
+}
+/** Si cambian los productos de una cuenta dividida que aún no tiene pagos por persona, la división se rehace. */
+function touchSplit(r: RestaurantData, o: Order) {
+  if (!o.split) return;
+  if (!r.payments.some(p => p.orderId === o.id && p.status === 'ok' && p.partId)) o.split = null;
 }
 
 // ---------------- pedidos ----------------
@@ -114,6 +143,10 @@ export function addItem(r: RestaurantData, ctx: Ctx, orderId: string, b: any) {
   if (!p) throw bad('NO_PRODUCT', 'Producto no encontrado');
   if (!p.available) throw bad('UNAVAILABLE', `${p.name} no está disponible`);
   const qty = int(b.qty ?? 1, 1, 99);
+  if (p.trackStock) {
+    const free = p.stock - reserved(r, p.id);
+    if (free < qty) throw bad('NO_STOCK', free > 0 ? `Solo quedan ${free} de ${p.name}` : `${p.name} está agotado`);
+  }
   const variant = b.variantId ? p.variants.find(v => v.id === b.variantId) : null;
   if (b.variantId && !variant) throw bad('NO_VARIANT', 'Variación no válida');
   const addons = (Array.isArray(b.addonIds) ? b.addonIds : []).map((id: string) => { const a = p.addons.find(x => x.id === id); if (!a) throw bad('NO_ADDON', 'Adición no válida'); return { name: a.name, price: a.price } });
@@ -129,6 +162,7 @@ export function addItem(r: RestaurantData, ctx: Ctx, orderId: string, b: any) {
     station: stationOf(r, p), status: 'pending', ticketId: null, addedBy: ctx.me.id, addedAt: Date.now(),
     sentAt: null, startedAt: null, readyAt: null, deliveredAt: null, preparedBy: null, cancel: null, thresholds: thresholdsOf(r, p),
   });
+  touchSplit(r, o);
   audit(r, ctx.me.id, 'order.item_add', 'order', o.id, { product: p.name, qty, afterSend: !!o.firstSentAt });
   return o;
 }
@@ -144,6 +178,7 @@ export function editPendingItem(r: RestaurantData, ctx: Ctx, orderId: string, it
   if ('qty' in b) {
     const q = int(b.qty, 0, 99);
     if (q === 0) o.items = o.items.filter(x => x.id !== i.id); else i.qty = q;
+    touchSplit(r, o);
   }
   audit(r, ctx.me.id, 'order.item_edit', 'order', o.id, { item: i.name, ...b });
   return o;
@@ -165,6 +200,7 @@ export function sendToKitchen(r: RestaurantData, ctx: Ctx, orderId: string) {
     notify(r, { toEmployeeId: null, toRole: 'kitchen', kind: ticket.kind === 'additional' ? 'ticket.additional' : 'ticket.new', text: `${ticket.kind === 'additional' ? 'Comanda adicional' : 'Nueva comanda'} · pedido #${o.number}`, orderId: o.id });
   }
   if (!o.firstSentAt) o.firstSentAt = now;
+  applyStock(r, ctx, o, pend);
   audit(r, ctx.me.id, 'order.send', 'order', o.id, { ticket: ticket?.seq ?? null, items: toKitchen.map(i => `${i.qty}× ${i.name}`), direct: pend.length - toKitchen.length });
   return { order: o, ticket };
 }
@@ -186,7 +222,15 @@ export function cancelItem(r: RestaurantData, ctx: Ctx, orderId: string, itemId:
   if (qty < i.qty) { // se separa la parte cancelada para no tocar el resto
     target = { ...i, id: uid('li_'), qty }; i.qty -= qty; o.items.splice(o.items.indexOf(i) + 1, 0, target);
   }
+  const prev = target.status;
   target.status = 'cancelled'; target.cancel = { by: ctx.me.id, at: now, reason };
+  // Inventario: si cocina no lo había empezado vuelve a existencias; si ya se preparó queda como pérdida.
+  const prod = r.products.find(x => x.id === target.productId);
+  if (target.stockApplied && prod?.trackStock) {
+    if (prev === 'sent' || (prev === 'delivered' && target.station === 'direct')) stockMove(r, ctx, prod, qty, 'cancel_return', o.id, reason);
+    else stockMove(r, ctx, prod, 0, 'waste', o.id, `${qty} u. · ${reason}`);
+  }
+  touchSplit(r, o);
   if (i.station !== 'direct') {
     const t: Ticket = { id: uid('tk_'), seq: ++r.seq.ticket, orderId: o.id, kind: 'cancel', itemIds: [target.id], createdAt: now, createdBy: ctx.me.id, reason, cancelled: [{ name: target.name, qty }], ackAt: null };
     r.tickets.push(t);
@@ -261,7 +305,9 @@ export function tableLabel(r: RestaurantData, o: Order) {
 
 export function deliverItems(r: RestaurantData, ctx: Ctx, orderId: string, b: any) {
   need(ctx, 'orders.take');
-  const o = openOrder(r, orderId);
+  // Una venta rápida queda pagada mientras cocina prepara: también se puede entregar.
+  const o = findOrder(r, orderId);
+  if (o.status === 'cancelled') throw bad('ORDER_CLOSED', 'El pedido fue anulado');
   const ids: string[] = Array.isArray(b.itemIds) ? b.itemIds : o.items.filter(i => i.status === 'ready').map(i => i.id);
   const now = Date.now(); let n = 0;
   for (const i of o.items) if (ids.includes(i.id) && i.status === 'ready') { i.status = 'delivered'; i.deliveredAt = now; n++ }
@@ -301,6 +347,18 @@ export function pay(r: RestaurantData, ctx: Ctx, orderId: string, b: any) {
   const amount = lines.reduce((a, l) => a + l.amount, 0);
   const requested = b.amount != null ? int(b.amount, 1, 1e9) : bal; // parte de la cuenta (cuenta dividida)
   if (requested > bal) throw bad('OVERPAY', 'El valor supera el saldo del pedido');
+  let partId: string | null = null;
+  if (b.partId) {
+    const st = splitStatus(o, r.payments).parts.find(x => x.id === b.partId);
+    if (!st) throw bad('NO_PART', 'Esa parte de la cuenta no existe');
+    if (requested > st.due) throw bad('OVERPAY_PART', `${st.label} debe ${st.due}; no puede pagar más`);
+    partId = st.id;
+  }
+  if (b.receiptType === 'nominal' || b.receiptType === 'simple') o.receiptType = b.receiptType;
+  if (o.receiptType === 'nominal') {
+    const c = r.customers.find(x => x.id === o.customerId);
+    if (!c || !c.docNumber || !c.docType) throw bad('NEED_CUSTOMER_DOC', 'Este comprobante requiere el tipo y número de identificación del cliente');
+  }
   if (amount !== requested) throw bad('MISMATCH', `Los pagos suman ${amount} y deben sumar ${requested}`);
   const cashLine = lines.find(l => l.kind === 'cash');
   let cashReceived = 0, change = 0;
@@ -312,6 +370,7 @@ export function pay(r: RestaurantData, ctx: Ctx, orderId: string, b: any) {
   const p: Payment = {
     id: uid('p_'), orderId: o.id, shiftId: shift.id, cashierId: ctx.me.id, terminal: ctx.terminal, createdAt: Date.now(),
     amount, lines, cashReceived, change, status: 'ok', voided: null, splitLabel: str(b.splitLabel, 60), idempotencyKey: key,
+    partId, receivableId: null,
   };
   r.payments.push(p); r.idem[key] = { paymentId: p.id, at: p.createdAt };
   if (balance(r, o) <= 0) { o.status = 'paid'; o.paidAt = p.createdAt; o.servedAt = o.servedAt || p.createdAt }
@@ -328,7 +387,8 @@ export function voidPayment(r: RestaurantData, ctx: Ctx, paymentId: string, b: a
   if (shift?.closedAt) throw bad('SHIFT_CLOSED', 'El turno de ese pago ya cerró; usa un reembolso');
   p.status = 'voided'; p.voided = { by: ctx.me.id, at: Date.now(), reason };
   const o = findOrder(r, p.orderId);
-  if (o.status === 'paid') { o.status = 'open'; o.paidAt = null }
+  if (p.receivableId) { const rc = r.receivables.find(x => x.id === p.receivableId); if (rc) { rc.status = 'open'; rc.paidAt = null } }
+  else if (o.status === 'paid') { o.status = 'open'; o.paidAt = null }
   audit(r, ctx.me.id, 'payment.void', 'payment', p.id, { order: o.number, amount: p.amount, reason });
   return p;
 }

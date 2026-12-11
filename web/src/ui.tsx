@@ -130,3 +130,24 @@ export function beep(times = 2) {
     }
   } catch { /* sin audio */ }
 }
+
+/** Efectivo: total, dinero recibido y cambio, actualizados mientras se escribe. */
+export function CashBox({ total, received, onReceived, compact }: { total: number; received: number; onReceived: (n: number) => void; compact?: boolean }) {
+  const short = received > 0 && received < total;
+  const change = Math.max(0, received - total);
+  return (
+    <div className={'cashbox ' + (compact ? 'compact' : '')}>
+      <div className="cb-row"><span>Total en efectivo</span><b className="mono">{money(total)}</b></div>
+      <div className="cb-row"><span>Dinero recibido</span><div style={{ width: 150 }}><MoneyInput value={received} onChange={onReceived} placeholder={money(total)} /></div></div>
+      <div className="cb-bills">
+        {[2000, 5000, 10000, 20000, 50000, 100000].map(v => <button key={v} type="button" className="btn sm" onClick={() => onReceived(received + v)} title="Suma al dinero recibido">{money(v)}</button>)}
+        <button type="button" className="btn sm primary" onClick={() => onReceived(total)}>Valor exacto</button>
+        {received > 0 && <button type="button" className="btn sm ghost" onClick={() => onReceived(0)}>Borrar</button>}
+      </div>
+      <div className={'cb-change ' + (short ? 'bad' : change ? 'ok' : '')}>
+        <span>{short ? 'Faltan' : 'Cambio para el cliente'}</span>
+        <b className="mono">{money(short ? total - received : change)}</b>
+      </div>
+    </div>
+  );
+}

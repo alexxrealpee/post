@@ -9,29 +9,33 @@ import { CustomerForm } from './CustomerPicker';
 export default function CustomersPage() {
   const { s } = useStore();
   const [q, setQ] = useState(''); const [edit, setEdit] = useState<Partial<Customer> | null>(null); const [hist, setHist] = useState<Customer | null>(null);
-  const ql = q.trim().toLowerCase();
-  const list = s.customers.filter(c => !ql || c.name.toLowerCase().includes(ql) || c.phone.includes(ql) || c.address.toLowerCase().includes(ql)).sort((a, b) => a.name.localeCompare(b.name));
+  const [list, setList] = useState<Customer[]>([]); const [loaded, setLoaded] = useState(false);
+  // La base de clientes no viaja completa: se consulta al servidor según la búsqueda.
+  useEffect(() => {
+    const t = setTimeout(() => api<Customer[]>('GET', `/customers?limit=200&q=${encodeURIComponent(q)}`).then(r => { setList(r); setLoaded(true) }).catch(() => setList([])), 250);
+    return () => clearTimeout(t);
+  }, [q, s.rev]);
   return (
     <div className="col gap16">
       <div className="page-head" style={{ marginBottom: 0 }}>
-        <div className="rel grow" style={{ maxWidth: 420 }}><Search size={16} style={{ position: 'absolute', left: 11, top: 12, color: 'var(--faint)' }} /><input className="input" style={{ paddingLeft: 34 }} placeholder="Buscar por nombre, teléfono o dirección" value={q} onChange={e => setQ(e.target.value)} /></div>
+        <div className="rel grow" style={{ maxWidth: 420 }}><Search size={16} style={{ position: 'absolute', left: 11, top: 12, color: 'var(--faint)' }} /><input className="input" style={{ paddingLeft: 34 }} placeholder="Buscar por nombre, celular o identificación" value={q} onChange={e => setQ(e.target.value)} /></div>
         <div className="grow" />
         <button className="btn primary" onClick={() => setEdit({})}><Plus size={16} />Nuevo cliente</button>
       </div>
       <div className="card scroll-x" style={{ padding: 0 }}>
         <table className="table">
-          <thead><tr><th>Cliente</th><th>Teléfono</th><th>Dirección</th><th>Pedidos</th><th /></tr></thead>
+          <thead><tr><th>Cliente</th><th>Identificación</th><th>Celular</th><th>Dirección</th><th /></tr></thead>
           <tbody>{list.map(c => (
             <tr key={c.id}>
               <td><b>{c.name}</b>{c.notes && <div className="faint tiny">{c.notes}</div>}</td>
+              <td className="mono small">{c.docNumber ? `${c.docType} ${c.docNumber}` : '—'}</td>
               <td className="mono small">{c.phone || '—'}</td>
               <td className="small">{c.address || '—'}{c.reference && <div className="faint tiny">{c.reference}</div>}</td>
-              <td className="small">{s.orders.filter(o => o.customerId === c.id).length || ''}</td>
               <td className="right nowrap"><button className="btn sm ghost" onClick={() => setHist(c)}><History size={14} />Historial</button><button className="btn sm" onClick={() => setEdit(c)}><Pencil size={14} /></button></td>
             </tr>
           ))}</tbody>
         </table>
-        {list.length === 0 && <div className="empty">{s.customers.length ? 'Sin resultados' : 'Aún no hay clientes. Se crean aquí o al tomar un domicilio.'}</div>}
+        {loaded && list.length === 0 && <div className="empty">{q ? 'Sin resultados' : 'Aún no hay clientes. Se crean aquí, en la venta rápida o al tomar un domicilio.'}</div>}
       </div>
       {edit && <Modal title={edit.id ? 'Editar cliente' : 'Nuevo cliente'} onClose={() => setEdit(null)}><CustomerForm initial={edit} onSaved={() => setEdit(null)} onCancel={() => setEdit(null)} /></Modal>}
       {hist && <HistoryModal c={hist} onClose={() => setHist(null)} />}

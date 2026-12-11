@@ -9,7 +9,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import type {
   Settings, Employee, EmployeeSecret, Floor, Category, Product, Customer, Order, Ticket, Payment, Refund,
-  Shift, Handover, Rating, AuditEntry, Notification,
+  Shift, Handover, Rating, AuditEntry, Notification, Receivable, StockMove,
 } from '@pos/shared';
 
 export interface RestaurantData {
@@ -20,6 +20,7 @@ export interface RestaurantData {
   orders: Order[]; tickets: Ticket[]; payments: Payment[]; refunds: Refund[];
   shifts: Shift[]; handovers: Handover[]; ratings: Rating[];
   audit: AuditEntry[]; notifications: Notification[];
+  receivables: Receivable[]; stockMoves: StockMove[];
   seq: { order: number; ticket: number };
   idem: Record<string, { paymentId: string; at: number }>;
 }
@@ -43,18 +44,28 @@ let db: DB = empty();
 let dirty = false; let timer: NodeJS.Timeout | null = null;
 export const startupNotes: string[] = [];
 
+/** Completa campos nuevos en datos guardados por versiones anteriores, sin perder nada. */
+export function normalize(r: RestaurantData) {
+  r.receivables ||= []; r.stockMoves ||= [];
+  for (const p of r.products) { p.trackStock ??= false; p.stock ??= 0; p.lowStock ??= 5 }
+  for (const c of r.customers) { c.docType ??= ''; c.docNumber ??= '' }
+  for (const o of r.orders) { o.receiptType ??= 'simple'; o.split ??= null }
+  for (const p of r.payments) { p.partId ??= null; p.receivableId ??= null }
+  return r;
+}
+
 export function load() {
   fs.mkdirSync(BACKUP_DIR, { recursive: true }); fs.mkdirSync(UPLOAD_DIR, { recursive: true });
   if (!fs.existsSync(DB_FILE)) { db = empty(); flushNow(); return }
   const d = readJson(DB_FILE);
-  if (d) { db = d; return }
+  if (d) { db = d; Object.values(db.restaurants).forEach(normalize); return }
   // Archivo dañado: se recupera la copia de seguridad más reciente que se pueda leer.
   const backups = fs.readdirSync(BACKUP_DIR).filter(f => f.endsWith('.json')).sort().reverse();
   for (const b of backups) {
     const r = readJson(path.join(BACKUP_DIR, b));
     if (r) {
       fs.copyFileSync(DB_FILE, path.join(DATA_DIR, `db.damaged-${Date.now()}.json`));
-      db = r; startupNotes.push(`db.json estaba dañado; se recuperó la copia ${b}`); flushNow();
+      db = r; Object.values(db.restaurants).forEach(normalize); startupNotes.push(`db.json estaba dañado; se recuperó la copia ${b}`); flushNow();
       for (const rest of Object.values(db.restaurants)) audit(rest, null, 'incident.db_recovered', 'db', b);
       return;
     }

@@ -29,7 +29,7 @@ mutate(r.id, rr => {
   rr.categories.find(c => c.id === beb)!.thresholds = { green: 3, yellow: 6, orange: 10 };
   const P = (categoryId: string, illustration: string, name: string, price: number, desc = '', extra: Partial<Product> = {}) => rr.products.push({
     id: uid('pr_'), categoryId, name, desc, price, photo: null, available: true, prepMinutes: null, station: null,
-    variants: [], addons: [], isCombo: false, comboItems: '', thresholds: null, ryycoId: null, illustration, ...extra,
+    variants: [], addons: [], isCombo: false, comboItems: '', thresholds: null, ryycoId: null, illustration, trackStock: false, stock: 0, lowStock: 5, ...extra,
   });
   const salsas = [{ id: uid('ad_'), name: 'Salsa BBQ extra', price: 1500 }, { id: uid('ad_'), name: 'Queso gratinado', price: 3000 }];
   P(pollo, 'presa2', 'Pollo apanado 2 presas', 16900, 'Pierna y contramuslo crocantes', { addons: salsas, prepMinutes: 12 });
@@ -43,9 +43,9 @@ mutate(r.id, rr => {
   P(combos, 'familiar', 'Combo familiar', 72900, '8 presas + papas familiares + gaseosa 1,5 L', { isCombo: true, comboItems: '8 presas, papas familiares, gaseosa 1,5 L', prepMinutes: 22 });
   P(combos, 'infantil', 'Combo infantil', 15900, 'Nuggets + papas + jugo en caja', { isCombo: true, comboItems: 'Nuggets x4, papas, jugo en caja' });
   P(adic, 'papas', 'Papas a la francesa', 6900); P(adic, 'arepa', 'Arepa', 2500); P(adic, 'ensalada', 'Ensalada de repollo', 4500);
-  P(beb, 'gaseosa', 'Gaseosa personal', 4500); P(beb, 'litro', 'Gaseosa 1,5 L', 8900);
+  P(beb, 'gaseosa', 'Gaseosa personal', 4500, '', { trackStock: true, stock: 48, lowStock: 12 }); P(beb, 'litro', 'Gaseosa 1,5 L', 8900, '', { trackStock: true, stock: 18, lowStock: 6 });
   P(beb, 'limonada', 'Limonada natural', 6500, '', { station: 'bar' }); P(beb, 'jugo', 'Jugo natural', 6900, 'Mango, mora o maracuyá', { station: 'bar', variants: [{ id: uid('v_'), name: 'En agua', priceDelta: 0 }, { id: uid('v_'), name: 'En leche', priceDelta: 1000 }] });
-  P(beb, 'agua', 'Agua', 3500);
+  P(beb, 'agua', 'Agua', 3500, '', { trackStock: true, stock: 30, lowStock: 8 });
   P(post, 'helado', 'Helado de vainilla', 4900); P(post, 'brownie', 'Brownie con helado', 8900, '', { station: 'kitchen' });
 });
 flushSync();

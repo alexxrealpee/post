@@ -37,7 +37,7 @@ DEMO_PIN=4321 OWNER_PIN=1234 npm run seed:demo -w server
 ```bash
 npm run dev -w server   # API con recarga automática (puerto 8787)
 npm run dev -w web      # interfaz con Vite (puerto 5173, reenvía /api al servidor)
-npm test                # 12 pruebas de escenarios contra la API real
+npm test                # 21 pruebas de escenarios contra la API real (dos etapas)
 npm run typecheck
 ```
 
@@ -100,9 +100,9 @@ La base es `data/db.json`:
 | Cargo | Puede |
 |---|---|
 | Propietario | Todo |
-| Administrador | Todo menos administrar empleados y la configuración general |
+| Administrador | Todo menos administrar empleados y la configuración general; autoriza cuentas por cobrar y maneja inventario |
 | Cajero | Tomar pedidos, cobrar, operar su caja, crear clientes |
-| Mesero | Tomar pedidos de sus mesas y crear clientes |
+| Mesero | Tomar pedidos de sus mesas y buscar o registrar clientes de esos pedidos |
 | Cocina | Pantalla de cocina |
 
 El propietario puede dar o quitar permisos sueltos a cada persona. El mesero queda asignado según quién toma el pedido; si lo abre otro cargo, debe elegir al mesero explícitamente. Nunca se asigna uno por defecto.
@@ -133,6 +133,112 @@ Además se probó la interfaz con Playwright, en escritorio y celular y en tema 
 - la entrega de caja entre dos cajeros con conteos distintos;
 - el asistente de primera configuración.
 
+## Segunda etapa: venta rápida, cuentas divididas y cartera
+
+### Venta rápida
+
+Es la pantalla inicial del cajero. El flujo es seleccionar productos, cliente opcional, método de pago y **Cobrar**.
+
+- **Un solo envío al servidor** (`POST /api/sales/quick`) hace todo en una operación atómica:
+  - crea la venta;
+  - envía a cocina lo que corresponde (las bebidas de entrega directa no van a cocina);
+  - descuenta el inventario una vez;
+  - registra el pago en el turno del cajero.
+
+  Si algo falla, no queda nada a medias.
+- **Venta nueva automática.** Después del cobro la pantalla queda lista para la siguiente venta. El comprobante y la calificación quedan disponibles sin interrumpir.
+- **Atajos.** `/` busca un producto; `F9` o `Ctrl + Enter` cobra.
+- **Pantallas.** En computador se ven productos, cuenta y cobro a la vez. En tableta, la cuenta pasa al panel de cobro. En celular, una barra inferior abre el panel de cobro.
+
+### Cliente
+
+- Es una sección plegable dentro de la venta rápida. Todo es opcional y existe la opción «Continuar sin datos del cliente».
+- **Búsqueda por identificación.** Al escribir la cédula se busca sola. Si el cliente existe se toma; si no, se guarda junto con la venta.
+- **Sin duplicados.** El servidor no repite clientes con la misma identificación o el mismo celular.
+- **Comprobante con datos del cliente.** Exige tipo y número de identificación; esto se valida en el servidor.
+- **Protección de datos.** La base completa de clientes ya no viaja al navegador: se consulta por búsqueda. El mesero solo ve resultados puntuales y los clientes de pedidos abiertos.
+
+### Cambio en efectivo
+
+- Muestra el total en efectivo, el dinero recibido y el cambio, y se actualiza mientras se escribe.
+- Tiene botones de $2.000 a $100.000 que suman al dinero recibido, más un botón de valor exacto.
+- Si el dinero no alcanza, muestra cuánto falta y no deja cerrar la venta. El servidor también lo rechaza.
+- En un pago mixto, el cambio se calcula solo sobre la parte en efectivo.
+- A la caja entra el **neto**. «Turnos y arqueos → Movimientos» muestra, por cada cobro, el dinero recibido, el cambio entregado y el neto.
+
+### Dividir cuenta
+
+El botón **«Dividir cuenta»** está en el pedido y tiene tres modos:
+
+1. **Partes iguales.** Los valores se redondean a $100 y la última persona absorbe la diferencia, de modo que la suma da exactamente el total.
+2. **Por productos.**
+   - Cada producto se asigna a una persona o se comparte entre varias (por ejemplo, media porción cada una).
+   - El servidor rechaza productos sin asignar o asignados de más.
+3. **Valores personalizados.**
+   - Si la suma es menor que la cuenta, el resto aparece como «Sin asignar» y se puede cobrar aparte.
+   - Si la suma es mayor, el servidor la rechaza.
+
+Cada persona tiene su tarjeta con:
+
+- valor asignado y productos;
+- lo pagado y el saldo;
+- los métodos de pago usados;
+- su estado: Pendiente, Pago parcial o Pagado.
+
+Arriba se ve el progreso, por ejemplo «3 de 4 personas han pagado», con el total, lo recibido y el saldo. Cada pago se guarda al instante y se sincroniza entre dispositivos.
+
+Reglas de los pagos por persona:
+
+- Cada persona puede pagar con un método distinto, o combinar varios en su parte.
+- El servidor impide que una persona pague más que su saldo.
+- La clave de cada cobro evita que un pago se registre dos veces.
+- Si cambian los productos antes de que alguien pague, la división se rehace.
+
+### Cierre de mesa y cuentas por cobrar
+
+**Liberar mesa** se bloquea mientras haya saldo pendiente, con el mensaje «Esta cuenta tiene un saldo pendiente. Completa los pagos antes de liberar la mesa.».
+
+Un administrador puede autorizar que el saldo quede como cuenta por cobrar:
+
+- **Autorización en el mismo equipo.** Si el cajero no tiene el permiso, el administrador escribe su PIN en el equipo del cajero. Los intentos fallidos se cuentan y pueden bloquear ese PIN.
+- **Lo que se registra:** el cliente responsable (con celular o identificación), el valor adeudado, el motivo, quién lo pidió, quién lo autorizó, y la fecha y hora.
+- **Estado del pedido:** queda «Cerrado con saldo por cobrar» y la mesa se libera.
+- **Caja:** la deuda **no** entra como dinero.
+- **Pago posterior:** en «Cuentas por cobrar» se registran abonos con cualquier método. Cada abono entra a la caja del cajero que lo recibe, el día que lo recibe.
+- **Historial:** todo queda en la auditoría (`debt.*`).
+
+### Caja, reportes e inventario
+
+- **Panel.** Ahora incluye el **dinero recibido** en el periodo y las **cuentas por cobrar**.
+  - Las ventas cuentan los pedidos cerrados, incluidos los que quedaron con saldo autorizado.
+  - Los pagos por método se cuentan por la fecha en que se recibieron.
+- **Inventario** (nuevo módulo):
+  - Se lleva por unidad de producto y se activa en los productos que se quieran controlar, por ejemplo las bebidas embotelladas.
+  - Se descuenta **una sola vez** por producto vendido, al enviarlo o al cobrar en venta rápida, sin importar cuántas personas o pagos cubran la cuenta.
+  - Si se cancela algo que cocina no había empezado, vuelve a existencias. Si ya se preparó, queda como pérdida.
+  - Al llegar a cero, el producto se marca agotado solo. Hay aviso de pocas existencias.
+  - Se pueden registrar entradas, conteos físicos y pérdidas, siempre con motivo y en el historial.
+
+### Pruebas de la segunda etapa (`server/test/stage2.test.ts`)
+
+| Escenario | Resultado |
+|---|---|
+| 1. Venta rápida sin cliente | Pasa: un solo paso, comanda a cocina, inventario y caja |
+| 2. Cliente existente por cédula | Pasa: se recupera y no se duplica |
+| 3. Cliente nuevo | Pasa: se crea con la venta; el comprobante con datos exige identificación |
+| 4. Cambio en efectivo | Pasa: con $50.000 recibidos el cambio es correcto; si falta dinero se rechaza |
+| 5. Partes iguales | Pasa: 120.000 / 4 da 30.000 cada uno; 124.000 / 3 da 41.300, 41.300 y 41.400 |
+| 6. Por productos | Pasa, con un producto compartido; rechaza productos sin asignar o asignados de más |
+| 7. Valores personalizados | Pasa: saldo sin asignar visible; rechaza una suma mayor que la cuenta |
+| 8. Pagos de distintas personas | Pasa: débito, efectivo con crédito, Nequi y transferencia, desde dos cajas |
+| 9. Efectivo y tarjeta en un mismo pago | Pasa: el cambio sale solo de la parte en efectivo |
+| 10. Bloqueo de cierre con saldo | Pasa, con el mensaje exacto |
+| 11. Cuenta por cobrar autorizada | Pasa: PIN del administrador, no suma a caja, abonos posteriores |
+| 12. Caja e inventario | Pasa: una sola afectación por producto, devolución, agotado automático |
+| 13. Sincronización | Pasa: otro dispositivo recibe el aviso al instante |
+| 14. Sin duplicados | Pasa: doble clic en venta rápida y en pago por persona |
+| 15. Modo claro y oscuro | Revisado en el navegador (escritorio, tableta y celular) |
+
 ## Limitaciones conocidas (antes de producción)
 
 1. **Base JSON.** Sirve para validar con un restaurante y algunos dispositivos. Todo vive en un solo proceso, que debe ser uno solo: no se pueden levantar varias copias del servidor. Para varios restaurantes o mucho volumen hay que migrar a una base de datos (ver abajo).
@@ -142,6 +248,9 @@ Además se probó la interfaz con Playwright, en escritorio y celular y en tema 
 5. **Sin impresora de comandas.** El comprobante se imprime desde el navegador; no hay impresión directa a impresoras térmicas de cocina.
 6. **Sincronización con RYYCO preparada, no conectada.** Productos y clientes tienen el campo `ryycoId`, pero no hay credenciales ni conexión configuradas. No se simula ninguna sincronización.
 7. **Hosting.** Necesita Node.js y un disco persistente: Hostinger con Node.js, un VPS o Render con disco. Un hosting solo de archivos estáticos no sirve.
+8. **Inventario por producto, no por ingredientes.** No hay recetas, por ejemplo una porción de pollo que descuente pollo, aceite y empaque. Sirve para productos contables como bebidas o porciones.
+9. **Identificación sin verificar.** Se valida el formato, pero no se consulta la DIAN ni la Registraduría.
+10. **Comprobante con datos del cliente.** No es factura electrónica; queda listo para conectarse a un proveedor de facturación.
 
 ## Migración a una base de datos estructurada
 

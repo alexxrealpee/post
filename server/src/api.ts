@@ -8,6 +8,8 @@ import {
 import { getDB, mutate, mutateGlobal, restaurant, audit, uid, HttpError, UPLOAD_DIR, startupNotes, onChange, type RestaurantData } from './store.js';
 import { login, logout, requireSession, need, can, hashPin, validPinFormat, type Ctx } from './auth.js';
 import * as L from './logic.js';
+import * as S from './sales.js';
+import { checkApprover } from './auth.js';
 import { buildState } from './view.js';
 import { report, exportCsv } from './reports.js';
 import { defaultSettings, defaultFloor } from './defaults.js';
@@ -80,6 +82,23 @@ api.post('/payments/:id/refund', wrap(req => M(req, (r, c) => L.refundPayment(r,
 api.post('/payments/:id/verify', wrap(req => M(req, (r, c) => L.verifyLine(r, c, String(req.params.id), int(req.body.line, 0, 20)))));
 api.post('/ratings', wrap(req => M(req, (r, c) => L.rate(r, c, req.body))));
 
+// Venta rápida, división de cuenta, cierre de mesa y cuentas por cobrar
+api.post('/sales/quick', wrap(req => M(req, (r, c) => S.quickSale(r, c, req.body))));
+api.post('/orders/:id/split', wrap(req => M(req, (r, c) => S.setSplit(r, c, String(req.params.id), req.body))));
+api.delete('/orders/:id/split', wrap(req => M(req, (r, c) => S.clearSplit(r, c, String(req.params.id)))));
+api.post('/orders/:id/close', wrap(req => {
+  // La autorización (PIN del administrador) se verifica antes y por fuera de la operación.
+  const approver = req.body.debt ? checkApprover(C(req), req.body.approverId, req.body.approverPin, 'debts.authorize').id : null;
+  return M(req, (r, c) => S.closeOrder(r, c, String(req.params.id), req.body, approver));
+}));
+api.post('/receivables/:id/payments', wrap(req => M(req, (r, c) => S.payReceivable(r, c, String(req.params.id), req.body))));
+api.post('/inventory/:id', wrap(req => M(req, (r, c) => S.adjustStock(r, c, String(req.params.id), req.body))));
+api.get('/inventory/moves', wrap(req => {
+  const c = C(req); need(c, 'inventory.manage');
+  const pid = String(req.query.product || '');
+  return c.r.stockMoves.filter(m => !pid || m.productId === pid).slice(-500).reverse();
+}));
+
 // Cocina
 api.post('/kitchen/items/:order/:item', wrap(req => M(req, (r, c) => L.kitchenItem(r, c, String(req.params.order), String(req.params.item), str(req.body.status, 20)))));
 api.post('/kitchen/tickets/:id', wrap(req => M(req, (r, c) => L.kitchenTicket(r, c, String(req.params.id), str(req.body.status, 20)))));
@@ -87,6 +106,16 @@ api.post('/kitchen/tickets/:id', wrap(req => M(req, (r, c) => L.kitchenTicket(r,
 // Caja (arqueo ciego)
 api.post('/cash/open', wrap(req => M(req, (r, c) => L.openShift(r, c, req.body))));
 api.post('/cash/close', wrap(req => M(req, (r, c) => L.closeShift(r, c, req.body))));
+// Movimientos de un turno: cada cobro con lo recibido, el cambio entregado y el neto que queda en caja.
+api.get('/cash/shifts/:id/moves', wrap(req => {
+  const c = C(req); need(c, 'cash.audit');
+  const r = c.r; const sh = r.shifts.find(x => x.id === req.params.id); if (!sh) throw new HttpError(404, 'NO_SHIFT', 'Turno no encontrado');
+  const num = (id: string) => r.orders.find(o => o.id === id)?.number ?? null;
+  const pays = r.payments.filter(p => p.shiftId === sh.id).map(p => ({ id: p.id, at: p.createdAt, kind: p.receivableId ? 'abono' : 'venta', order: num(p.orderId), label: p.splitLabel, status: p.status, amount: p.amount,
+    lines: p.lines.map(l => ({ method: l.methodName, kind: l.kind, amount: l.amount, verified: l.verified })), received: p.cashReceived, change: p.change, cashNet: p.status === 'ok' ? p.lines.filter(l => l.kind === 'cash').reduce((a, l) => a + l.amount, 0) : 0 }));
+  const refunds = r.refunds.filter(f => f.shiftId === sh.id).map(f => ({ id: f.id, at: f.at, order: num(f.orderId), amount: f.amount, kind: f.kind, reason: f.reason }));
+  return { base: sh.opening.total, pays, refunds, expected: L.expectedCash(r, sh) };
+}));
 api.post('/cash/edit-count', wrap(req => M(req, (r, c) => L.editCount(r, c, req.body))));
 
 api.post('/notifications/read', wrap(req => M(req, (r, c) => {
@@ -95,23 +124,17 @@ api.post('/notifications/read', wrap(req => M(req, (r, c) => {
   return { ok: true };
 })));
 
-// Clientes
-function cleanCustomer(b: any, base?: Customer) {
-  const name = str(b.name, 80); if (!name) throw new HttpError(400, 'NEED_NAME', 'Escribe el nombre del cliente');
-  const phone = str(b.phone, 30).replace(/[^\d+ ]/g, '');
-  return { name, phone, address: str(b.address, 200), reference: str(b.reference, 200), notes: str(b.notes, 300), ryycoId: base?.ryycoId ?? null };
-}
-api.post('/customers', wrap(req => M(req, (r, c) => {
-  if (!can(c, 'customers.manage') && !can(c, 'orders.take')) need(c, 'customers.manage');
-  const data = cleanCustomer(req.body);
-  if (data.phone && r.customers.some(x => x.phone === data.phone)) throw new HttpError(400, 'DUP_PHONE', 'Ya existe un cliente con ese teléfono');
-  const cu: Customer = { id: uid('c_'), ...data, createdAt: Date.now(), createdBy: c.me.id };
-  r.customers.push(cu); audit(r, c.me.id, 'customer.create', 'customer', cu.id); return cu;
-})));
+// Clientes (datos personales: solo búsquedas puntuales, nunca la base completa a quien no la administra)
+api.get('/customers', wrap(req => S.searchCustomers(C(req).r, C(req), { q: String(req.query.q || ''), doc: String(req.query.doc || ''), limit: Number(req.query.limit) || 8 })));
+api.post('/customers', wrap(req => M(req, (r, c) => S.upsertCustomer(r, c, req.body, 'create').customer)));
 api.put('/customers/:id', wrap(req => M(req, (r, c) => {
   need(c, 'customers.manage');
   const cu = r.customers.find(x => x.id === req.params.id); if (!cu) throw new HttpError(404, 'NO_CUSTOMER', 'Cliente no encontrado');
-  Object.assign(cu, cleanCustomer(req.body, cu)); audit(r, c.me.id, 'customer.update', 'customer', cu.id); return cu;
+  const d = S.cleanCustomer(req.body);
+  if (!d.name) throw new HttpError(400, 'NEED_NAME', 'Escribe el nombre del cliente');
+  if (d.docNumber && r.customers.some(x => x.id !== cu.id && x.docNumber === d.docNumber)) throw new HttpError(409, 'DUP_CUSTOMER', 'Otro cliente ya tiene esa identificación');
+  if (d.phone && r.customers.some(x => x.id !== cu.id && x.phone === d.phone)) throw new HttpError(409, 'DUP_CUSTOMER', 'Otro cliente ya tiene ese celular');
+  Object.assign(cu, d); audit(r, c.me.id, 'customer.update', 'customer', cu.id); return cu;
 })));
 api.get('/customers/:id/history', wrap(req => {
   const c = C(req); if (!can(c, 'customers.manage') && !can(c, 'orders.take')) need(c, 'customers.manage');
@@ -243,6 +266,8 @@ function cleanProduct(r: RestaurantData, b: any, old?: Product): Omit<Product, '
     addons: (Array.isArray(b.addons) ? b.addons : []).slice(0, 20).map((a: any) => ({ id: str(a.id, 40) || uid('ad_'), name: str(a.name, 40), price: int(a.price ?? 0, 0, 1e7) })).filter((a: any) => a.name),
     isCombo: !!b.isCombo, comboItems: str(b.comboItems, 200), thresholds: b.thresholds ? cleanThresholds(b.thresholds) : null,
     ryycoId: old?.ryycoId ?? (str(b.ryycoId, 60) || null), illustration: old?.illustration,
+    // Las existencias solo cambian por ventas o movimientos de inventario auditados.
+    trackStock: old?.trackStock ?? false, stock: old?.stock ?? 0, lowStock: old?.lowStock ?? 5,
   };
 }
 api.post('/categories', wrap(req => M(req, (r, c) => {
@@ -323,7 +348,7 @@ export function createRestaurant(name: string) {
     const r: RestaurantData = {
       id, createdAt: Date.now(), rev: 1, settings: defaultSettings(name), employees: [], secrets: {}, floors: [defaultFloor()],
       categories: [], products: [], customers: [], orders: [], tickets: [], payments: [], refunds: [], shifts: [], handovers: [],
-      ratings: [], audit: [], notifications: [], seq: { order: 0, ticket: 0 }, idem: {},
+      ratings: [], audit: [], notifications: [], receivables: [], stockMoves: [], seq: { order: 0, ticket: 0 }, idem: {},
     };
     d.restaurants[id] = r; return r;
   });

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Search, Send, Wallet, X, Minus, Plus, Ban, CheckCheck, StickyNote, UserRound, ChevronUp, ChevronDown, Printer, AlertTriangle } from 'lucide-react';
-import { ITEM_STATUS_LABEL, ORDER_TYPE_LABEL, money, itemTotal, type Order, type OrderItem, type Product } from '@pos/shared';
+import { Users, DoorOpen, Search, Send, Wallet, X, Minus, Plus, Ban, CheckCheck, StickyNote, UserRound, ChevronUp, ChevronDown, Printer, AlertTriangle } from 'lucide-react';
+import { ITEM_STATUS_LABEL, ORDER_TYPE_LABEL, ORDER_STATUS_LABEL, splitStatus, money, itemTotal, type Order, type OrderItem, type Product } from '@pos/shared';
 import { useStore } from '../store';
 import { useNav } from '../App';
 import { Modal, ReasonModal, ProductArt, Light, fmtTime, useToast } from '../ui';
@@ -8,6 +8,7 @@ import { orderFlags, itemMinutes } from '../util';
 import { WaiterPicker } from './Floor';
 import { CustomerPicker } from './CustomerPicker';
 import { PaymentModal, Receipt, RatingModal } from './Payment';
+import { SplitModal, SplitBoard, CloseOrderModal } from './Split';
 import { ApiError } from '../api';
 
 export function OrderPanel({ id, onClose }: { id: string; onClose: () => void }) {
@@ -28,6 +29,9 @@ export function OrderPanel({ id, onClose }: { id: string; onClose: () => void })
   const [custPick, setCustPick] = useState(false);
   const [note, setNote] = useState<OrderItem | null>(null);
   const [min, setMin] = useState(false);
+  const [splitting, setSplitting] = useState(false);
+  const [board, setBoard] = useState(false);
+  const [closing, setClosing] = useState(false);
   const search = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -57,8 +61,16 @@ export function OrderPanel({ id, onClose }: { id: string; onClose: () => void })
   const charge = () => {
     if (f.pending.length) return setBlock(true);
     if (!s.myShift) { toast('Para cobrar primero abre tu caja', 'bad'); return go('caja') }
+    if (o.split) return setBoard(true);
     setPaying(true);
   };
+  const split = () => { if (f.pending.length) return setBlock(true); setSplitting(true) };
+  const release = async () => {
+    if (f.pending.length) return setBlock(true);
+    if (f.due > 0) return setClosing(true);
+    if (await act('POST', `/orders/${o.id}/close`, {}, o.type === 'table' ? 'Mesa liberada' : 'Pedido cerrado')) onClose();
+  };
+  const sst = o.split ? splitStatus(o, s.payments) : null;
   const groups: [string, OrderItem[]][] = [
     ['Por enviar', o.items.filter(i => i.status === 'pending')],
     ['En cocina', o.items.filter(i => i.status === 'sent' || i.status === 'preparing')],
@@ -68,7 +80,7 @@ export function OrderPanel({ id, onClose }: { id: string; onClose: () => void })
   ];
 
   return (
-    <Modal size="full" onClose={onClose} title={<span className="row wrap" style={{ gap: 8 }}>{tableName(o)}<span className="chip">{ORDER_TYPE_LABEL[o.type]}</span>{!open && <span className={'chip ' + (o.status === 'paid' ? 'ok' : 'bad')}>{o.status === 'paid' ? 'Pagado' : 'Anulado'}</span>}</span>}>
+    <Modal size="full" onClose={onClose} title={<span className="row wrap" style={{ gap: 8 }}>{tableName(o)}<span className="chip">{ORDER_TYPE_LABEL[o.type]}</span>{!open && <span className={'chip ' + (o.status === 'paid' ? 'ok' : o.status === 'credit' ? 'warn' : 'bad')}>{ORDER_STATUS_LABEL[o.status]}</span>}</span>}>
       <div className="order-layout">
         <section className="order-menu" aria-label="Carta">
           {editable ? <>
@@ -92,7 +104,9 @@ export function OrderPanel({ id, onClose }: { id: string; onClose: () => void })
             </div>
           </> : (
             <div style={{ padding: 18 }} className="col gap12">
-              {!open && <div className="banner">Pedido {o.status === 'paid' ? `pagado a las ${fmtTime(o.paidAt)}` : 'anulado'}. Solo lectura.</div>}
+              {!open && <div className={'banner ' + (o.status === 'credit' ? 'warn' : '')}>{o.status === 'paid' ? `Pedido pagado a las ${fmtTime(o.paidAt)}.` : o.status === 'credit' ? `Cerrado a las ${fmtTime(o.paidAt)} con saldo autorizado como cuenta por cobrar.` : 'Pedido anulado.'} Solo lectura.</div>}
+              {o.split && <button className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => setBoard(true)}>Ver cuenta dividida</button>}
+              {o.items.some(i => i.status === 'ready') && o.status !== 'cancelled' && can('orders.take') && <button className="btn ok" style={{ alignSelf: 'flex-start' }} onClick={() => act('POST', `/orders/${o.id}/deliver`, {}, 'Entregado')}><CheckCheck size={16} />Entregar productos listos</button>}
               <PaymentsList order={o} />
               {o.status === 'paid' && <div className="row wrap"><button className="btn" onClick={() => setReceipt(true)}><Printer size={16} />Ver comprobante</button>
                 {can('orders.charge') && !s.ratings.some(r => r.orderId === o.id) && <button className="btn" onClick={() => setRating(o.id)}>Calificar atención</button>}</div>}
@@ -128,9 +142,14 @@ export function OrderPanel({ id, onClose }: { id: string; onClose: () => void })
             <div className="row between"><span className="muted">{f.paid > 0 ? 'Saldo' : 'Total'}</span><span className="big">{money(f.paid > 0 ? f.due : f.total)}</span></div>
             {open && <>
               {editable && (f.pending.length > 0 || f.pendingDirect.length > 0) && <button className="btn primary lg block" onClick={send}><Send size={18} />{f.pending.length ? `Enviar a cocina (${f.pending.reduce((a, i) => a + i.qty, 0)})` : 'Registrar entrega directa'}</button>}
+              {sst && <button className="btn block" style={{ height: 'auto', padding: '8px 12px', flexWrap: 'wrap' }} onClick={() => setBoard(true)}><Users size={16} />Cuenta dividida · {sst.donePeople} de {sst.parts.length} pagaron<span className="faint small">{money(sst.paid)} de {money(sst.total)}</span></button>}
               <div className="row">
-                {can('orders.charge') && <button className="btn dark lg grow" disabled={f.empty || f.due <= 0} onClick={charge}><Wallet size={18} />Cobrar {money(f.due)}</button>}
+                {can('orders.charge') && <button className="btn dark lg grow" disabled={f.empty || f.due <= 0} onClick={charge}><Wallet size={18} />{o.split ? 'Cobrar por persona' : `Cobrar ${money(f.due)}`}</button>}
                 {editable && <button className="btn lg icon danger" title="Anular pedido" onClick={() => setDiscard(true)}><Ban size={18} /></button>}
+              </div>
+              <div className="row">
+                {(can('orders.charge') || can('orders.take')) && !o.split && f.due > 0 && !f.empty && <button className="btn grow" onClick={split}><Users size={16} />Dividir cuenta</button>}
+                {!f.empty && <button className="btn grow" onClick={release}><DoorOpen size={16} />{o.type === 'table' ? 'Liberar mesa' : 'Cerrar pedido'}</button>}
               </div>
               {f.pending.length > 0 && can('orders.charge') && <div className="faint tiny center">Hay productos sin enviar a cocina: el cobro queda bloqueado hasta enviarlos.</div>}
             </>}
@@ -152,11 +171,14 @@ export function OrderPanel({ id, onClose }: { id: string; onClose: () => void })
         </Modal>
       )}
       {paying && <PaymentModal order={o} onClose={() => setPaying(false)} onBlocked={() => { setPaying(false); setBlock(true) }} onDone={full => { setPaying(false); if (full) setRating(o.id) }} />}
+      {splitting && <SplitModal order={o} onClose={() => setSplitting(false)} onDone={() => { setSplitting(false); setBoard(true) }} />}
+      {board && o.split && <SplitBoard order={o} onClose={() => setBoard(false)} />}
+      {closing && <CloseOrderModal order={o} onClose={() => setClosing(false)} onClosed={() => { setClosing(false); onClose() }} />}
       {rating && <RatingModal orderId={rating} onClose={() => { setRating(null); setReceipt(o.status !== 'open') }} />}
       {receipt && <Modal title="Comprobante" onClose={() => setReceipt(false)} footer={<><button className="btn" onClick={() => setReceipt(false)}>Cerrar</button><button className="btn primary" onClick={() => window.print()}><Printer size={16} />Imprimir</button></>}><Receipt order={o} /></Modal>}
       {waiterPick && <WaiterPicker title="Cambiar mesero" onClose={() => setWaiterPick(false)} onPick={async w => { await act('PATCH', `/orders/${o.id}`, { waiterId: w.id }, `Ahora atiende ${w.name}`); setWaiterPick(false) }} />}
       {custPick && <Modal title="Cliente del pedido" onClose={() => setCustPick(false)} footer={o.type !== 'delivery' && o.customerId ? <button className="btn" onClick={async () => { await act('PATCH', `/orders/${o.id}`, { customerId: null }); setCustPick(false) }}>Dejar como consumidor final</button> : undefined}>
-        <CustomerPicker value={null} needAddress={o.type === 'delivery'} onChange={async cid => { if (cid && await act('PATCH', `/orders/${o.id}`, { customerId: cid }, 'Cliente asignado')) setCustPick(false) }} />
+        <CustomerPicker value={null} needAddress={o.type === 'delivery'} onChange={async c => { if (c && await act('PATCH', `/orders/${o.id}`, { customerId: c.id }, 'Cliente asignado')) setCustPick(false) }} />
       </Modal>}
     </Modal>
   );
@@ -189,7 +211,7 @@ function Line({ i, now, editable, canCancel, onQty, onNote, onCancel, onDeliver 
   );
 }
 
-function ProductOptions({ p, onClose, onAdd }: { p: Product; onClose: () => void; onAdd: (b: { qty: number; variantId?: string; addonIds: string[]; note: string }) => void }) {
+export function ProductOptions({ p, onClose, onAdd }: { p: Product; onClose: () => void; onAdd: (b: { qty: number; variantId?: string; addonIds: string[]; note: string }) => void }) {
   const [v, setV] = useState(p.variants[0]?.id); const [ad, setAd] = useState<string[]>([]); const [qty, setQty] = useState(1); const [note, setNote] = useState('');
   const unit = p.price + (p.variants.find(x => x.id === v)?.priceDelta || 0) + p.addons.filter(a => ad.includes(a.id)).reduce((a, x) => a + x.price, 0);
   return (

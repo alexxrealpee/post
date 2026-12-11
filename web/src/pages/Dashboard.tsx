@@ -53,6 +53,8 @@ export default function DashboardPage() {
           <Kpi label="Espera en cocina" v={k.avgKitchenWaitMin ? fmtMin(k.avgKitchenWaitMin) : '—'} sub="desde el envío hasta listo" />
           <Kpi label="Ocupación de mesa" v={k.avgOccupancyMin ? fmtMin(k.avgOccupancyMin) : '—'} sub="de abrir a pagar" />
           <Kpi label="Calificación de caja" v={k.ratingCount ? `${k.ratingAvg.toFixed(1)} ★` : '—'} sub={`${k.ratingCount} calificaciones`} />
+          <Kpi label="Dinero recibido" v={money(k.received)} sub="pagos del periodo, todos los métodos" />
+          <Kpi label="Cuentas por cobrar" v={money(k.receivablesOpen)} sub={`${k.receivablesOpenCount} pendientes · ${money(k.creditInPeriod)} autorizadas en el periodo`} tone={k.receivablesOpen > 0 ? 'warn' : undefined} />
           <Kpi label="Faltantes de caja" v={money(k.cashShort)} tone={k.cashShort < 0 ? 'bad' : undefined} />
           <Kpi label="Sobrantes de caja" v={money(k.cashOver)} tone={k.cashOver > 0 ? 'warn' : undefined} />
         </div>

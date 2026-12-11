@@ -3,6 +3,7 @@
 import { orderTotal, itemTotal, type Order, ORDER_TYPE_LABEL } from '@pos/shared';
 import type { RestaurantData } from './store.js';
 import { expectedCash } from './logic.js';
+import { receivableDue } from './sales.js';
 
 const DAY = 86400000;
 const tz = process.env.POS_TZ || 'America/Bogota';
@@ -11,9 +12,10 @@ const hourOf = (t: number) => Number(new Intl.DateTimeFormat('en-US', { timeZone
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 
 function periodData(r: RestaurantData, from: number, to: number) {
-  const orders = r.orders.filter(o => o.status === 'paid' && o.paidAt! >= from && o.paidAt! < to);
-  const ids = new Set(orders.map(o => o.id));
-  const payments = r.payments.filter(p => p.status === 'ok' && ids.has(p.orderId));
+  // Venta = pedido cerrado (pagado o con saldo autorizado como cuenta por cobrar).
+  const orders = r.orders.filter(o => (o.status === 'paid' || o.status === 'credit') && o.paidAt! >= from && o.paidAt! < to);
+  // Dinero = pagos recibidos en el periodo (una deuda no es dinero hasta que se abona).
+  const payments = r.payments.filter(p => p.status === 'ok' && p.createdAt >= from && p.createdAt < to);
   const sales = orders.reduce((a, o) => a + orderTotal(o), 0);
   return { orders, payments, sales };
 }
@@ -78,6 +80,10 @@ export function report(r: RestaurantData, from: number, to: number) {
       tablesServed: tables.size, avgPrepMin: avg(prep), avgKitchenWaitMin: avg(wait), avgServiceMin: avg(service), avgOccupancyMin: avg(occupancy),
       cashShort: shifts.filter(s => s.diff < 0).reduce((a, s) => a + s.diff, 0), cashOver: shifts.filter(s => s.diff > 0).reduce((a, s) => a + s.diff, 0),
       ratingAvg: avg(ratings.map(x => x.stars)), ratingCount: ratings.length,
+      received: cur.payments.reduce((a, p) => a + p.amount, 0),
+      creditInPeriod: r.receivables.filter(x => x.at >= from && x.at < to).reduce((a, x) => a + x.amount, 0),
+      receivablesOpen: r.receivables.filter(x => x.status === 'open').reduce((a, x) => a + receivableDue(r, x), 0),
+      receivablesOpenCount: r.receivables.filter(x => x.status === 'open').length,
     },
     byDay: Object.entries(byDay).sort().map(([day, v]) => ({ day, ...v })),
     byHour, byType: Object.entries(byType).map(([name, v]) => ({ name, ...v })),
@@ -98,7 +104,7 @@ export function exportCsv(r: RestaurantData, kind: string, from: number, to: num
   let rows: unknown[][] = [];
   if (kind === 'ventas') {
     rows.push(['Pedido', 'Tipo', 'Mesero', 'Cliente', 'Creado', 'Enviado a cocina', 'Pagado', 'Total']);
-    for (const o of r.orders.filter(o => o.status === 'paid' && o.paidAt! >= from && o.paidAt! < to))
+    for (const o of r.orders.filter(o => (o.status === 'paid' || o.status === 'credit') && o.paidAt! >= from && o.paidAt! < to))
       rows.push([o.number, ORDER_TYPE_LABEL[o.type], name(o.waiterId), r.customers.find(c => c.id === o.customerId)?.name || 'Consumidor final', fmtT(o.createdAt), fmtT(o.firstSentAt), fmtT(o.paidAt), orderTotal(o)]);
   } else if (kind === 'productos') {
     rows.push(['Pedido', 'Producto', 'Cantidad', 'Estado', 'Valor', 'Agregado por', 'Enviado', 'Listo', 'Entregado', 'Preparó', 'Motivo cancelación']);

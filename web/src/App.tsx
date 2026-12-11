@@ -1,5 +1,5 @@
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { LayoutGrid, ClipboardList, ChefHat, Wallet, BarChart3, ShieldCheck, BookOpen, Users, UserCog, Settings as Cog, Bell, LogOut, Moon, Sun, PanelLeftClose, PanelLeft, KeyRound, Loader2, MoreHorizontal } from 'lucide-react';
+import { Zap, HandCoins, Boxes, LayoutGrid, ClipboardList, ChefHat, Wallet, BarChart3, ShieldCheck, BookOpen, Users, UserCog, Settings as Cog, Bell, LogOut, Moon, Sun, PanelLeftClose, PanelLeft, KeyRound, Loader2, MoreHorizontal } from 'lucide-react';
 import { ROLE_LABEL, type ClientState, type Permission } from '@pos/shared';
 import { api } from './api';
 import { StoreProvider, useStore } from './store';
@@ -10,6 +10,7 @@ import { OrdersPage } from './pages/Orders';
 import { OrderPanel } from './pages/OrderPanel';
 import { KitchenPage } from './pages/Kitchen';
 import { CashPage } from './pages/Cash';
+import { QuickSalePage } from './pages/QuickSale';
 
 const DashboardPage = lazy(() => import('./pages/Dashboard'));
 const AuditPage = lazy(() => import('./pages/CashAudit'));
@@ -17,16 +18,21 @@ const MenuPage = lazy(() => import('./pages/Menu'));
 const CustomersPage = lazy(() => import('./pages/Customers'));
 const EmployeesPage = lazy(() => import('./pages/Employees'));
 const SettingsPage = lazy(() => import('./pages/Settings'));
+const ReceivablesPage = lazy(() => import('./pages/Receivables'));
+const InventoryPage = lazy(() => import('./pages/Inventory'));
 
-type PageId = 'salon' | 'pedidos' | 'cocina' | 'caja' | 'panel' | 'turnos' | 'carta' | 'clientes' | 'equipo' | 'ajustes';
+type PageId = 'venta' | 'cartera' | 'inventario' | 'salon' | 'pedidos' | 'cocina' | 'caja' | 'panel' | 'turnos' | 'carta' | 'clientes' | 'equipo' | 'ajustes';
 const PAGES: { id: PageId; label: string; icon: any; need: Permission[]; el: () => ReactNode }[] = [
+  { id: 'venta', label: 'Venta rápida', icon: Zap, need: ['orders.charge'], el: () => <QuickSalePage /> },
   { id: 'salon', label: 'Salón', icon: LayoutGrid, need: ['orders.take', 'floor.manage'], el: () => <FloorPage /> },
   { id: 'pedidos', label: 'Pedidos', icon: ClipboardList, need: ['orders.take', 'orders.charge'], el: () => <OrdersPage /> },
   { id: 'cocina', label: 'Cocina', icon: ChefHat, need: ['kitchen.work'], el: () => <KitchenPage /> },
   { id: 'caja', label: 'Caja', icon: Wallet, need: ['cash.operate'], el: () => <CashPage /> },
+  { id: 'cartera', label: 'Cuentas por cobrar', icon: HandCoins, need: ['orders.charge', 'debts.authorize'], el: () => <ReceivablesPage /> },
   { id: 'panel', label: 'Panel del negocio', icon: BarChart3, need: ['reports.view'], el: () => <DashboardPage /> },
   { id: 'turnos', label: 'Turnos y arqueos', icon: ShieldCheck, need: ['cash.audit'], el: () => <AuditPage /> },
   { id: 'carta', label: 'Carta', icon: BookOpen, need: ['menu.manage'], el: () => <MenuPage /> },
+  { id: 'inventario', label: 'Inventario', icon: Boxes, need: ['inventory.manage'], el: () => <InventoryPage /> },
   { id: 'clientes', label: 'Clientes', icon: Users, need: ['customers.manage'], el: () => <CustomersPage /> },
   { id: 'equipo', label: 'Empleados', icon: UserCog, need: ['employees.manage'], el: () => <EmployeesPage /> },
   { id: 'ajustes', label: 'Configuración', icon: Cog, need: ['settings.manage'], el: () => <SettingsPage /> },
@@ -57,7 +63,7 @@ function Shell({ theme, toggleTheme }: { theme: string; toggleTheme: () => void 
   const { s, can, conn, logout, act } = useStore();
   const toast = useToast();
   const pages = useMemo(() => PAGES.filter(p => p.need.some(can)), [can]);
-  const first = (s.me.role === 'kitchen' ? 'cocina' : s.me.role === 'owner' || s.me.role === 'admin' ? 'panel' : s.me.role === 'cashier' ? 'pedidos' : 'salon') as PageId;
+  const first = (s.me.role === 'kitchen' ? 'cocina' : s.me.role === 'owner' || s.me.role === 'admin' ? 'panel' : s.me.role === 'cashier' ? 'venta' : 'salon') as PageId;
   const [page, setPage] = useState<PageId>(() => { const h = location.hash.slice(1) as PageId; return pages.some(p => p.id === h) ? h : pages.some(p => p.id === first) ? first : pages[0]?.id });
   const [order, setOrder] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState(() => { try { return localStorage.getItem('ryyco-pos-side') === '1' } catch { return false } });
@@ -91,7 +97,7 @@ function Shell({ theme, toggleTheme }: { theme: string; toggleTheme: () => void 
 
   const cur = pages.find(p => p.id === page) || pages[0];
   const kitchenCount = s.tickets.filter(t => t.kind === 'cancel' ? !t.ackAt : s.orders.find(o => o.id === t.orderId)?.items.some(i => t.itemIds.includes(i.id) && (i.status === 'sent' || i.status === 'preparing'))).length;
-  const badge = (id: PageId) => id === 'cocina' ? kitchenCount : id === 'pedidos' ? s.orders.filter(o => o.status === 'open' && o.items.some(i => i.status === 'ready')).length : 0;
+  const badge = (id: PageId) => id === 'cartera' ? s.receivables.filter(x => x.status === 'open').length : id === 'cocina' ? kitchenCount : id === 'pedidos' ? s.orders.filter(o => o.status === 'open' && o.items.some(i => i.status === 'ready')).length : 0;
   const mobile = pages.slice(0, pages.length > 5 ? 4 : 5);
   const more = pages.slice(mobile.length);
 

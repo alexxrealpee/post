@@ -93,3 +93,27 @@ export function need(ctx: Ctx, p: Permission) {
     throw new HttpError(403, 'FORBIDDEN', 'No tienes permiso para esta acción.');
   }
 }
+
+/**
+ * Autorización en el momento: un administrador escribe su PIN en el equipo del cajero.
+ * Se verifica fuera de la transacción de la venta para que los intentos fallidos queden contados aunque la operación no siga.
+ */
+export function checkApprover(ctx: Ctx, approverId: unknown, pin: unknown, perm: Permission): Employee {
+  if (ctx.perms.has(perm)) return ctx.me;
+  const r = restaurant(ctx.rid); const now = Date.now();
+  const emp = r.employees.find(e => e.id === approverId && e.active);
+  const sec = emp && r.secrets[emp.id];
+  if (!emp || !sec || !permissionsOf(emp).includes(perm)) throw new HttpError(403, 'NEED_APPROVER', 'Se necesita la autorización de un administrador');
+  if (sec.lockedUntil > now) throw new HttpError(429, 'LOCKED', 'El PIN del administrador está bloqueado por intentos fallidos. Intenta más tarde.');
+  const { pinHash } = hashPin(String(pin ?? ''), sec.salt);
+  if (typeof pin !== 'string' || !crypto.timingSafeEqual(Buffer.from(pinHash), Buffer.from(sec.pinHash))) {
+    mutate(ctx.rid, rr => {
+      const s = rr.secrets[emp.id]; s.failed++;
+      if (s.failed >= MAX_FAILS) s.lockedUntil = now + LOCK_MINUTES * 60000;
+      audit(rr, ctx.me.id, 'incident.approval_failed', 'employee', emp.id, { perm, terminal: ctx.terminal });
+    });
+    throw new HttpError(401, 'BAD_APPROVER_PIN', 'PIN de autorización incorrecto');
+  }
+  mutate(ctx.rid, rr => { rr.secrets[emp.id].failed = 0 });
+  return emp;
+}
