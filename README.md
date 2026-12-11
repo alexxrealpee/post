@@ -41,6 +41,22 @@ npm test                # 28 pruebas de escenarios contra la API real (tres etap
 npm run typecheck
 ```
 
+### Publicar en Hostinger (aplicación Node.js)
+
+El sistema necesita su servidor Node.js. Si Hostinger sirve solo las pantallas, todas las rutas `/api` responden 404 y la pantalla de ingreso muestra «No se pudo completar la acción». En hPanel, crea o edita la aplicación como **Node.js (Express)**:
+
+| Campo | Valor |
+|---|---|
+| Repositorio y rama | `alexxrealpee/post`, `main` |
+| Versión de Node.js | 20 o 22 |
+| Comando de instalación | `npm install` |
+| Comando de compilación | `npm run build` |
+| Archivo de entrada / comando de inicio | `server.js` / `npm start` |
+| Variable `POS_DATA_DIR` | una carpeta que no se borre al volver a desplegar (por ejemplo `/home/USUARIO/ryyco-pos-data`) |
+| Variable `POS_TRUST_PROXY` | `1` |
+
+Para comprobar que funciona, abre `https://TU-DOMINIO/api/health`: debe responder `{"ok":true,…}`. La primera vez que se abre aparece el asistente para crear el restaurante.
+
 ### Variables de entorno
 
 Las variables están en `.env.example`. Configúralas en el panel del hosting o expórtalas antes de `npm start`.

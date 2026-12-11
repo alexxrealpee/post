@@ -34,12 +34,16 @@ export function createApp() {
   return app;
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+/** Arranca el servidor. Lo usa `npm start` y también server.js (entrada para hostings como Hostinger). */
+export function start() {
   load();
   const port = Number(process.env.PORT || 8787);
-  createApp().listen(port, () => {
-    console.log(`RYYCO POS escuchando en http://localhost:${port}`);
+  const server = createApp().listen(port, () => {
+    console.log(`RYYCO POS escuchando en el puerto ${port}`);
     for (const n of startupNotes) console.warn('Aviso:', n);
   });
   for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => { flushSync(); process.exit(0) });
+  return server;
 }
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) start();
