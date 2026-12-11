@@ -18,7 +18,6 @@
   "engines": {
     "node": ">=20"
   },
-  "type": "module",
   "main": "server.js",
   "dependencies": {
     "tsx": "^4.19.2",
