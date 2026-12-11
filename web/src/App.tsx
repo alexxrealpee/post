@@ -1,5 +1,5 @@
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Zap, HandCoins, Boxes, LayoutGrid, ClipboardList, ChefHat, Wallet, BarChart3, ShieldCheck, BookOpen, Users, UserCog, Settings as Cog, Bell, LogOut, Moon, Sun, PanelLeftClose, PanelLeft, KeyRound, Loader2, MoreHorizontal } from 'lucide-react';
+import { ShoppingCart, Plus, CalendarDays, Boxes, LayoutGrid, ChefHat, Wallet, BarChart3, Users, Settings as Cog, Bell, LogOut, Moon, Sun, PanelLeftClose, PanelLeft, KeyRound, Loader2, MoreHorizontal } from 'lucide-react';
 import { ROLE_LABEL, type ClientState, type Permission } from '@pos/shared';
 import { api } from './api';
 import { StoreProvider, useStore } from './store';
@@ -22,20 +22,26 @@ const ReceivablesPage = lazy(() => import('./pages/Receivables'));
 const InventoryPage = lazy(() => import('./pages/Inventory'));
 
 type PageId = 'venta' | 'cartera' | 'inventario' | 'salon' | 'pedidos' | 'cocina' | 'caja' | 'panel' | 'turnos' | 'carta' | 'clientes' | 'equipo' | 'ajustes';
-const PAGES: { id: PageId; label: string; icon: any; need: Permission[]; el: () => ReactNode }[] = [
-  { id: 'venta', label: 'Venta rápida', icon: Zap, need: ['orders.charge'], el: () => <QuickSalePage /> },
-  { id: 'salon', label: 'Salón', icon: LayoutGrid, need: ['orders.take', 'floor.manage'], el: () => <FloorPage /> },
-  { id: 'pedidos', label: 'Pedidos', icon: ClipboardList, need: ['orders.take', 'orders.charge'], el: () => <OrdersPage /> },
-  { id: 'cocina', label: 'Cocina', icon: ChefHat, need: ['kitchen.work'], el: () => <KitchenPage /> },
-  { id: 'caja', label: 'Caja', icon: Wallet, need: ['cash.operate'], el: () => <CashPage /> },
-  { id: 'cartera', label: 'Cuentas por cobrar', icon: HandCoins, need: ['orders.charge', 'debts.authorize'], el: () => <ReceivablesPage /> },
-  { id: 'panel', label: 'Panel del negocio', icon: BarChart3, need: ['reports.view'], el: () => <DashboardPage /> },
-  { id: 'turnos', label: 'Turnos y arqueos', icon: ShieldCheck, need: ['cash.audit'], el: () => <AuditPage /> },
-  { id: 'carta', label: 'Carta', icon: BookOpen, need: ['menu.manage'], el: () => <MenuPage /> },
-  { id: 'inventario', label: 'Inventario', icon: Boxes, need: ['inventory.manage'], el: () => <InventoryPage /> },
-  { id: 'clientes', label: 'Clientes', icon: Users, need: ['customers.manage'], el: () => <CustomersPage /> },
-  { id: 'equipo', label: 'Empleados', icon: UserCog, need: ['employees.manage'], el: () => <EmployeesPage /> },
-  { id: 'ajustes', label: 'Configuración', icon: Cog, need: ['settings.manage'], el: () => <SettingsPage /> },
+type Page = { id: PageId; label: string; need: Permission[]; el: () => ReactNode };
+/** Ocho módulos; cada uno agrupa sus secciones. Solo se muestran los autorizados para el usuario. */
+const MODULES: { id: string; label: string; icon: any; pages: Page[] }[] = [
+  { id: 'ventas', label: 'Ventas', icon: ShoppingCart, pages: [
+    { id: 'venta', label: 'Venta rápida', need: ['orders.charge'], el: () => <QuickSalePage /> },
+    { id: 'pedidos', label: 'Pedidos', need: ['orders.take', 'orders.charge'], el: () => <OrdersPage /> }] },
+  { id: 'mesas', label: 'Mesas', icon: LayoutGrid, pages: [{ id: 'salon', label: 'Salón', need: ['orders.take', 'floor.manage'], el: () => <FloorPage /> }] },
+  { id: 'cocina', label: 'Cocina', icon: ChefHat, pages: [{ id: 'cocina', label: 'Pantalla de cocina', need: ['kitchen.work'], el: () => <KitchenPage /> }] },
+  { id: 'caja', label: 'Caja', icon: Wallet, pages: [
+    { id: 'caja', label: 'Mi caja', need: ['cash.operate'], el: () => <CashPage /> },
+    { id: 'turnos', label: 'Turnos y arqueos', need: ['cash.audit'], el: () => <AuditPage /> },
+    { id: 'cartera', label: 'Cuentas por cobrar', need: ['orders.charge', 'debts.authorize'], el: () => <ReceivablesPage /> }] },
+  { id: 'inventarios', label: 'Inventarios', icon: Boxes, pages: [
+    { id: 'inventario', label: 'Existencias e insumos', need: ['inventory.manage'], el: () => <InventoryPage /> },
+    { id: 'carta', label: 'Productos y carta', need: ['menu.manage'], el: () => <MenuPage /> }] },
+  { id: 'clientes', label: 'Clientes', icon: Users, pages: [{ id: 'clientes', label: 'Clientes', need: ['customers.manage'], el: () => <CustomersPage /> }] },
+  { id: 'reportes', label: 'Reportes', icon: BarChart3, pages: [{ id: 'panel', label: 'Panel del negocio', need: ['reports.view'], el: () => <DashboardPage /> }] },
+  { id: 'config', label: 'Configuración', icon: Cog, pages: [
+    { id: 'ajustes', label: 'Restaurante', need: ['settings.manage'], el: () => <SettingsPage /> },
+    { id: 'equipo', label: 'Empleados', need: ['employees.manage'], el: () => <EmployeesPage /> }] },
 ];
 
 interface Nav { go: (p: PageId) => void; openOrder: (id: string | null) => void; page: PageId }
@@ -59,10 +65,18 @@ export function App() {
   return <StoreProvider key={state.me.id} initial={state} onLogout={logout}><Shell theme={theme} toggleTheme={toggleTheme} /></StoreProvider>;
 }
 
+function Clock() {
+  const [now, setNow] = useState(new Date());
+  useEffect(() => { const t = setInterval(() => setNow(new Date()), 15000); return () => clearInterval(t) }, []);
+  return <span className="clock hide-m"><CalendarDays size={15} /><span><b>{(d => d.charAt(0).toUpperCase() + d.slice(1))(now.toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short' }))}</b><br />{now.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}</span></span>;
+}
+export const newSale = () => window.dispatchEvent(new CustomEvent('pos:new-sale'));
+
 function Shell({ theme, toggleTheme }: { theme: string; toggleTheme: () => void }) {
   const { s, can, conn, logout, act } = useStore();
   const toast = useToast();
-  const pages = useMemo(() => PAGES.filter(p => p.need.some(can)), [can]);
+  const modules = useMemo(() => MODULES.map(m => ({ ...m, pages: m.pages.filter(p => p.need.some(can)) })).filter(m => m.pages.length), [can]);
+  const pages = useMemo(() => modules.flatMap(m => m.pages), [modules]);
   const first = (s.me.role === 'kitchen' ? 'cocina' : s.me.role === 'owner' || s.me.role === 'admin' ? 'panel' : s.me.role === 'cashier' ? 'venta' : 'salon') as PageId;
   const [page, setPage] = useState<PageId>(() => { const h = location.hash.slice(1) as PageId; return pages.some(p => p.id === h) ? h : pages.some(p => p.id === first) ? first : pages[0]?.id });
   const [order, setOrder] = useState<string | null>(null);
@@ -75,6 +89,8 @@ function Shell({ theme, toggleTheme }: { theme: string; toggleTheme: () => void 
     const h = () => { const id = location.hash.slice(1) as PageId; if (pages.some(p => p.id === id)) { setPage(id); setOrder(null) } };
     window.addEventListener('hashchange', h); return () => window.removeEventListener('hashchange', h);
   }, [pages]);
+  const canSell = pages.some(p => p.id === 'venta');
+  const startSale = useCallback(() => { setOrder(null); go('venta'); setTimeout(newSale, 30) }, [go]);
 
   // Avisos nuevos para mí: sonido y aviso en pantalla.
   const unread = s.notifications.filter(n => !n.readBy.includes(s.me.id));
@@ -85,43 +101,58 @@ function Shell({ theme, toggleTheme }: { theme: string; toggleTheme: () => void 
     if (fresh.length) { beep(fresh.some(n => n.kind === 'order.ready') ? 3 : 2); toast(fresh[fresh.length - 1].text) }
   }, [s.notifications]); // eslint-disable-line
 
-  // Atajos: Alt + número cambia de sección.
+  // Teclado: Alt + número cambia de módulo, Alt + B contrae el menú, F2 nueva venta.
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if (e.altKey && /^[1-9]$/.test(e.key)) { const p = pages[Number(e.key) - 1]; if (p) { e.preventDefault(); go(p.id) } }
+      if (e.altKey && /^[1-9]$/.test(e.key)) { const m = modules[Number(e.key) - 1]; if (m) { e.preventDefault(); go(m.pages[0].id) } }
       if (e.altKey && (e.key === 'b' || e.key === 'B')) { e.preventDefault(); setCollapsed(c => !c) }
+      if (e.key === 'F2' && canSell) { e.preventDefault(); startSale() }
     };
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
-  }, [pages, go]);
+  }, [modules, go, canSell, startSale]);
   useEffect(() => { try { localStorage.setItem('ryyco-pos-side', collapsed ? '1' : '0') } catch { /* */ } }, [collapsed]);
 
   const cur = pages.find(p => p.id === page) || pages[0];
+  const curMod = modules.find(m => m.pages.some(p => p.id === cur?.id));
   const kitchenCount = s.tickets.filter(t => t.kind === 'cancel' ? !t.ackAt : s.orders.find(o => o.id === t.orderId)?.items.some(i => t.itemIds.includes(i.id) && (i.status === 'sent' || i.status === 'preparing'))).length;
-  const badge = (id: PageId) => id === 'cartera' ? s.receivables.filter(x => x.status === 'open').length : id === 'cocina' ? kitchenCount : id === 'pedidos' ? s.orders.filter(o => o.status === 'open' && o.items.some(i => i.status === 'ready')).length : 0;
-  const mobile = pages.slice(0, pages.length > 5 ? 4 : 5);
-  const more = pages.slice(mobile.length);
+  const pbadge = (id: PageId) => id === 'cartera' ? s.receivables.filter(x => x.status === 'open').length : id === 'cocina' ? kitchenCount : id === 'pedidos' ? s.orders.filter(o => o.status === 'open' && o.items.some(i => i.status === 'ready')).length : 0;
+  const mbadge = (m: typeof modules[number]) => m.pages.reduce((a, p) => a + pbadge(p.id), 0);
+  const mobile = modules.slice(0, modules.length > 5 ? 4 : 5);
+  const more = modules.slice(mobile.length);
 
-  if (!cur) return <div className="login"><div className="card box"><h2>Sin secciones</h2><p className="muted">Tu cargo no tiene permisos asignados. Pide al propietario que te los active.</p><button className="btn" onClick={logout}>Salir</button></div></div>;
+  if (!cur || !curMod) return <div className="login"><div className="card box"><h2>Sin secciones</h2><p className="muted">Tu cargo no tiene permisos asignados. Pide al propietario que te los active.</p><button className="btn" onClick={logout}>Salir</button></div></div>;
 
   return (
     <NavCtx.Provider value={nav}>
       <div className={'app ' + (collapsed ? 'collapsed' : '')} onClick={() => menu && setMenu('')}>
         <aside className="side">
-          <div className="brand"><span className="logo">R</span><span className="ellipsis">{s.settings.name}</span></div>
-          <nav aria-label="Secciones">
-            {pages.map((p, i) => (
-              <button key={p.id} className={'navbtn ' + (p.id === cur.id ? 'on' : '')} onClick={() => go(p.id)} title={p.label}>
-                <p.icon size={19} /><span className="lbl">{p.label}</span>{badge(p.id) > 0 && <span className="badge">{badge(p.id)}</span>}{i < 9 && <span className="kbd">Alt {i + 1}</span>}
+          <div className="brand">
+            <img className="brand-logo" src={theme === 'dark' ? '/ryyco-logo.svg' : '/ryyco-logo-light.svg'} alt="RYYCO" />
+            <img className="brand-hat" src="/ryyco-hat.svg" alt="RYYCO" />
+            <span className="brand-pos">POS</span>
+          </div>
+          <nav aria-label="Módulos">
+            {modules.map((m, i) => (
+              <button key={m.id} className={'navbtn ' + (m.id === curMod.id ? 'on' : '')} onClick={() => go(m.pages[0].id)} title={m.label} aria-current={m.id === curMod.id ? 'page' : undefined}>
+                <m.icon size={19} /><span className="lbl">{m.label}</span>{mbadge(m) > 0 && <span className="badge">{mbadge(m)}</span>}{i < 9 && <span className="kbd">Alt {i + 1}</span>}
               </button>
             ))}
           </nav>
-          <div className="foot"><button className="navbtn" style={{ width: '100%' }} onClick={() => setCollapsed(c => !c)} title="Alt + B">{collapsed ? <PanelLeft size={19} /> : <PanelLeftClose size={19} />}<span className="lbl">Contraer menú</span></button></div>
+          <div className="foot">
+            <div className="branch-card"><span className="dot green" /><span className="lbl"><b className="ellipsis">{s.settings.name}</b><span className="faint tiny ellipsis">Sucursal {s.settings.branch || 'principal'}</span></span></div>
+            <button className="navbtn" style={{ width: '100%' }} onClick={() => setCollapsed(c => !c)} title="Alt + B">{collapsed ? <PanelLeft size={19} /> : <PanelLeftClose size={19} />}<span className="lbl">Contraer menú</span></button>
+          </div>
         </aside>
         <header className="top">
-          <span className="logo show-m">R</span>
-          <h1 className="grow">{cur.label}</h1>
+          <img className="show-m" src="/ryyco-hat.svg" width={30} height={30} alt="RYYCO" />
+          <div className="grow" style={{ minWidth: 0, lineHeight: 1.15 }}>
+            <h1 className="ellipsis">{s.settings.name}</h1>
+            <span className="faint small ellipsis" style={{ display: 'block' }}>Sucursal {s.settings.branch || 'principal'} · {curMod.label}</span>
+          </div>
+          <Clock />
           <span className={'chip ' + (conn === 'online' ? 'ok' : conn === 'offline' ? 'bad' : 'warn')} title="Conexión con el servidor"><span className={'dot ' + (conn === 'online' ? 'green' : conn === 'offline' ? 'red' : 'yellow')} /><span className="hide-m">{conn === 'online' ? 'En línea' : conn === 'offline' ? 'Sin conexión' : 'Conectando'}</span></span>
-          {can('cash.operate') && <button className={'chip ' + (s.myShift ? 'ok' : '')} style={{ border: 0, cursor: 'pointer' }} onClick={() => go('caja')}><Wallet size={13} /><span className="hide-m">{s.myShift ? 'Caja abierta' : 'Caja cerrada'}</span></button>}
+          {can('cash.operate') && <button className={'chip ' + (s.myShift ? 'ok' : 'warn')} style={{ border: 0, cursor: 'pointer' }} onClick={() => go('caja')} title="Estado de tu turno de caja"><Wallet size={13} /><span className="hide-m">{s.myShift ? 'Turno abierto' : 'Caja cerrada'}</span></button>}
+          {canSell && <button className="btn primary sm" onClick={startSale} title="Nueva venta (F2)"><Plus size={16} /><span className="hide-m">Nueva venta</span></button>}
           <div className="rel" onClick={e => e.stopPropagation()}>
             <button className="btn ghost icon" aria-label="Avisos" onClick={() => setMenu(menu === 'bell' ? '' : 'bell')}><Bell size={19} />{unread.length > 0 && <span className="badge" style={{ position: 'absolute', top: 2, right: 2, minWidth: 16, height: 16, borderRadius: 8, background: 'var(--bad)', color: '#fff', fontSize: 10, display: 'grid', placeItems: 'center', padding: '0 4px' }}>{unread.length}</span>}</button>
             {menu === 'bell' && (
@@ -143,6 +174,8 @@ function Shell({ theme, toggleTheme }: { theme: string; toggleTheme: () => void 
             <button className="btn ghost" style={{ padding: '0 6px' }} onClick={() => setMenu(menu === 'user' ? '' : 'user')}><Avatar e={s.me} /><span className="hide-m" style={{ textAlign: 'left', lineHeight: 1.2 }}>{s.me.name}<br /><span className="faint tiny">{ROLE_LABEL[s.me.role]}</span></span></button>
             {menu === 'user' && (
               <div className="pop">
+                <div className="item" style={{ cursor: 'default' }}><Avatar e={s.me} /><span>{s.me.name}<br /><span className="faint tiny">{ROLE_LABEL[s.me.role]} · {s.settings.name}</span></span></div>
+                <div className="divider" />
                 <button className="item" onClick={() => { toggleTheme(); setMenu('') }}>{theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}Tema {theme === 'dark' ? 'claro' : 'oscuro'}</button>
                 <button className="item" onClick={() => { setPinModal(true); setMenu('') }}><KeyRound size={16} />Cambiar mi PIN</button>
                 <div className="divider" />
@@ -153,13 +186,14 @@ function Shell({ theme, toggleTheme }: { theme: string; toggleTheme: () => void 
         </header>
         <main className="main">
           {conn === 'offline' && <div className="banner bad" style={{ marginBottom: 12 }}>Sin conexión con el servidor. Los cambios no se guardan hasta que vuelva la conexión; reintentando…</div>}
+          {curMod.pages.length > 1 && <div className="subnav seg" role="tablist" aria-label={curMod.label}>{curMod.pages.map(p => <button key={p.id} role="tab" aria-selected={p.id === cur.id} className={p.id === cur.id ? 'on' : ''} onClick={() => go(p.id)}>{p.label}{pbadge(p.id) > 0 && <span className="chip bad" style={{ height: 18, marginLeft: 6 }}>{pbadge(p.id)}</span>}</button>)}</div>}
           <Suspense fallback={<Loader2 className="spin" />}>{cur.el()}</Suspense>
         </main>
-        <nav className="bottom-nav" aria-label="Secciones">
-          {mobile.map(p => <button key={p.id} className={p.id === cur.id ? 'on' : ''} onClick={() => go(p.id)}><p.icon size={21} />{p.label.split(' ')[0]}{badge(p.id) > 0 && <span className="badge">{badge(p.id)}</span>}</button>)}
+        <nav className="bottom-nav" aria-label="Módulos">
+          {mobile.map(m => <button key={m.id} className={m.id === curMod.id ? 'on' : ''} onClick={() => go(m.pages[0].id)}><m.icon size={21} />{m.label.split(' ')[0]}{mbadge(m) > 0 && <span className="badge">{mbadge(m)}</span>}</button>)}
           {more.length > 0 && <div className="rel" style={{ flex: 1, display: 'flex' }} onClick={e => e.stopPropagation()}>
-            <button className={more.some(p => p.id === cur.id) ? 'on' : ''} onClick={() => setMenu(menu === 'more' ? '' : 'more')}><MoreHorizontal size={21} />Más</button>
-            {menu === 'more' && <div className="pop" style={{ top: 'auto', bottom: 'calc(100% + 8px)' }}>{more.map(p => <button key={p.id} className="item" onClick={() => go(p.id)}><p.icon size={17} />{p.label}</button>)}</div>}
+            <button className={more.some(m => m.id === curMod.id) ? 'on' : ''} onClick={() => setMenu(menu === 'more' ? '' : 'more')}><MoreHorizontal size={21} />Más</button>
+            {menu === 'more' && <div className="pop" style={{ top: 'auto', bottom: 'calc(100% + 8px)' }}>{more.map(m => <button key={m.id} className="item" onClick={() => go(m.pages[0].id)}><m.icon size={17} />{m.label}</button>)}</div>}
           </div>}
         </nav>
       </div>

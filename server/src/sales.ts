@@ -1,12 +1,12 @@
 // Segunda etapa: venta rápida, clientes con identificación, cuentas divididas,
 // cuentas por cobrar e inventario. Todo corre dentro de mutate(): si algo falla, nada queda a medias.
 import {
-  normDoc, orderTotal, itemTotal, blocksCharge, splitStatus,
-  type Customer, type DocType, type Order, type SplitPart, type Split, type Receivable, type PaymentLine, type Payment,
+  normDoc, orderTotal, orderBreakdown, itemTotal, blocksCharge, splitStatus,
+  type Customer, type DocType, type Ingredient, type Unit, type HeldSale, type Order, type SplitPart, type Split, type Receivable, type PaymentLine, type Payment,
 } from '@pos/shared';
-import { uid, audit, HttpError, type RestaurantData } from './store.js';
+import { uid, audit, HttpError, receiptToken, type RestaurantData } from './store.js';
 import { need, can, type Ctx } from './auth.js';
-import { createOrder, addItem, sendToKitchen, pay, findOrder, openOrder, balance, myOpenShift, notify, stockMove } from './logic.js';
+import { createOrder, addItem, sendToKitchen, pay, findOrder, openOrder, balance, myOpenShift, notify, stockMove, ingredientMove } from './logic.js';
 
 const bad = (code: string, msg: string, extra?: Record<string, unknown>) => new HttpError(400, code, msg, extra);
 const str = (v: unknown, max = 200) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -79,6 +79,7 @@ export function quickSale(r: RestaurantData, ctx: Ctx, b: any) {
   const o = createOrder(r, ctx, { type: 'counter', customerId, note: b.note });
   o.quick = true; o.receiptType = b.receiptType === 'nominal' ? 'nominal' : 'simple';
   for (const it of items) addItem(r, ctx, o.id, it);
+  if (b.discount && Number(b.discount.value) > 0) applyDiscount(r, ctx, o.id, b.discount, b._approver);
   sendToKitchen(r, ctx, o.id);
   const res = pay(r, ctx, o.id, { idempotencyKey: key, lines: b.lines, cashReceived: b.cashReceived });
   audit(r, ctx.me.id, 'sale.quick', 'order', o.id, { number: o.number, total: orderTotal(o) });
@@ -131,7 +132,10 @@ export function setSplit(r: RestaurantData, ctx: Ctx, orderId: string, b: any) {
       if (a < it.qty - 0.01) throw bad('UNASSIGNED', `Falta asignar ${Math.round((it.qty - a) * 100) / 100} de ${it.name}`, { itemId: it.id });
     }
     const fee = o.delivery?.fee || 0;
-    for (const p of parts) p.amount = Math.round(p.items.reduce((a, x) => a + x.amount, 0) + fee / parts.length);
+    // Descuentos e impuestos se reparten en proporción a lo que consumió cada persona.
+    const itemsSum = parts.reduce((a, p) => a + p.items.reduce((x, y) => x + y.amount, 0), 0);
+    const k = itemsSum > 0 ? (base - fee) / itemsSum : 1;
+    for (const p of parts) { for (const x of p.items) x.amount *= k; p.amount = Math.round(p.items.reduce((a, x) => a + x.amount, 0) + fee / parts.length) }
     // Ajuste de centavos: la suma debe ser exactamente el total.
     const diff = base - parts.reduce((a, p) => a + p.amount, 0); parts[0].amount += diff;
     for (const p of parts) for (const x of p.items) x.amount = Math.round(x.amount);
@@ -229,3 +233,123 @@ export function adjustStock(r: RestaurantData, ctx: Ctx, productId: string, b: a
 }
 export { orderTotal };
 export type { Order };
+
+
+// ---------------- descuentos ----------------
+/** Descuento por porcentaje o valor. Exige permiso o la autorización (PIN) de quien lo tenga; queda en auditoría. */
+export function applyDiscount(r: RestaurantData, ctx: Ctx, orderId: string, b: any, approverId: string | null) {
+  if (!can(ctx, 'orders.charge')) need(ctx, 'orders.take');
+  const o = openOrder(r, orderId);
+  if (r.payments.some(p => p.orderId === o.id && p.status === 'ok')) throw bad('HAS_PAYMENTS', 'El descuento se aplica antes de recibir pagos');
+  if (o.split) throw bad('HAS_SPLIT', 'Quita la división de la cuenta antes de aplicar un descuento');
+  const value = Number(b.value) || 0;
+  if (value <= 0) { if (o.discount) { audit(r, ctx.me.id, 'order.discount_remove', 'order', o.id, { before: o.discount }); o.discount = null } return o }
+  if (!approverId) throw new HttpError(403, 'NEED_APPROVER', 'Se necesita la autorización de un administrador para aplicar descuentos');
+  const kind = b.kind === 'amount' ? 'amount' : 'percent';
+  const reason = str(b.reason, 160); if (reason.length < 3) throw bad('NEED_REASON', 'Escribe el motivo del descuento');
+  const subtotal = o.items.filter(i => i.status !== 'cancelled').reduce((a, i) => a + itemTotal(i), 0);
+  if (kind === 'percent' && (value > 100 || value < 0)) throw bad('BAD_DISCOUNT', 'El porcentaje debe estar entre 0 y 100');
+  if (kind === 'amount' && value > subtotal) throw bad('BAD_DISCOUNT', 'El descuento no puede superar el subtotal');
+  o.discount = { kind, value: kind === 'percent' ? Math.round(value * 100) / 100 : Math.round(value), reason, by: ctx.me.id, approvedBy: approverId, at: Date.now() };
+  audit(r, ctx.me.id, 'order.discount', 'order', o.id, { kind, value: o.discount.value, amount: orderBreakdown(o).discount, reason, approvedBy: approverId });
+  return o;
+}
+
+// ---------------- carrito → pedido (para dividir o cobrar por partes) ----------------
+export function cartToOrder(r: RestaurantData, ctx: Ctx, b: any) {
+  need(ctx, 'orders.take');
+  const key = str(b.idempotencyKey, 80);
+  if (key.length >= 8 && r.idem['cart:' + key]) return findOrder(r, (r.idem['cart:' + key] as any).paymentId);
+  const items: any[] = Array.isArray(b.items) ? b.items.slice(0, 80) : [];
+  if (!items.length) throw bad('EMPTY', 'Agrega al menos un producto');
+  let customerId: string | null = null;
+  if (b.customerId && r.customers.some(c => c.id === b.customerId)) customerId = b.customerId;
+  else if (b.customer && (b.customer.name || b.customer.docNumber || b.customer.phone)) customerId = upsertCustomer(r, ctx, b.customer, 'reuse').customer.id;
+  const o = createOrder(r, ctx, { type: 'counter', customerId });
+  o.quick = true; o.receiptType = b.receiptType === 'nominal' ? 'nominal' : 'simple';
+  for (const it of items) addItem(r, ctx, o.id, it);
+  if (b.discount && Number(b.discount.value) > 0) applyDiscount(r, ctx, o.id, b.discount, b._approver);
+  sendToKitchen(r, ctx, o.id);
+  if (key.length >= 8) r.idem['cart:' + key] = { paymentId: o.id, at: Date.now() };
+  return o;
+}
+
+// ---------------- ventas en espera ----------------
+export function holdSale(r: RestaurantData, ctx: Ctx, b: any) {
+  need(ctx, 'orders.charge');
+  const items = (Array.isArray(b.items) ? b.items.slice(0, 80) : []).map((x: any) => ({ productId: str(x.productId, 40), qty: Math.max(1, Math.min(99, Math.round(Number(x.qty) || 1))), variantId: str(x.variantId, 40) || undefined, addonIds: Array.isArray(x.addonIds) ? x.addonIds.map((a: any) => str(a, 40)).slice(0, 20) : [], note: str(x.note, 140) }))
+    .filter((x: any) => r.products.some(p => p.id === x.productId));
+  if (!items.length) throw bad('EMPTY', 'No hay productos para dejar en espera');
+  if (r.held.length >= 40) throw bad('TOO_MANY', 'Hay demasiadas ventas en espera; recupera o descarta alguna');
+  const h: HeldSale = { id: uid('h_'), label: str(b.label, 40) || `Venta en espera ${r.held.length + 1}`, items, total: Math.max(0, Math.round(Number(b.total) || 0)), customer: b.customer ?? null, receiptType: b.receiptType === 'nominal' ? 'nominal' : 'simple', by: ctx.me.id, terminal: ctx.terminal, at: Date.now() };
+  r.held.push(h);
+  audit(r, ctx.me.id, 'sale.hold', 'held', h.id, { items: items.length, total: h.total });
+  return h;
+}
+/** Recuperar es atómico: si dos cajas la toman a la vez, solo una la obtiene. */
+export function takeHeld(r: RestaurantData, ctx: Ctx, id: string, discard = false) {
+  need(ctx, 'orders.charge');
+  const h = r.held.find(x => x.id === id); if (!h) throw new HttpError(404, 'NO_HELD', 'Esa venta en espera ya fue recuperada o descartada');
+  r.held = r.held.filter(x => x.id !== id);
+  audit(r, ctx.me.id, discard ? 'sale.hold_discard' : 'sale.resume', 'held', h.id, { by: h.by });
+  return h;
+}
+
+// ---------------- comprobante ----------------
+export function logReceipt(r: RestaurantData, ctx: Ctx, orderId: string, b: any) {
+  if (!can(ctx, 'orders.charge')) need(ctx, 'orders.take');
+  const o = findOrder(r, orderId);
+  const action = b.action === 'download' ? 'download' : 'print';
+  o.prints ||= [];
+  o.prints.push({ at: Date.now(), by: ctx.me.id, action, terminal: ctx.terminal });
+  audit(r, ctx.me.id, o.prints.length > 1 ? 'receipt.reprint' : 'receipt.print', 'order', o.id, { action, copy: o.prints.length });
+  return { copy: o.prints.length };
+}
+/** Verificación pública del QR: confirma número, fecha, total y estado. Sin datos del cliente ni del personal. */
+export function publicReceipt(r: RestaurantData, token: string) {
+  const o = r.orders.find(x => x.receiptToken && x.receiptToken === token);
+  if (!o || o.status === 'open') return null;
+  const b = orderBreakdown(o);
+  return { restaurant: r.settings.name, branch: r.settings.branch, nit: r.settings.nit, number: o.number, date: o.paidAt, total: b.total, status: o.status, items: o.items.filter(i => i.status !== 'cancelled').reduce((a, i) => a + i.qty, 0), document: 'Comprobante interno de venta (no es factura electrónica)' };
+}
+
+// ---------------- insumos y recetas ----------------
+const UNITS: Unit[] = ['u', 'g', 'kg', 'ml', 'l'];
+export function saveIngredient(r: RestaurantData, ctx: Ctx, id: string | null, b: any) {
+  need(ctx, 'inventory.manage');
+  const name = str(b.name, 60); if (!name) throw bad('NEED_NAME', 'Escribe el nombre del insumo');
+  if (r.ingredients.some(x => x.id !== id && x.name.toLowerCase() === name.toLowerCase())) throw bad('DUP', 'Ya existe un insumo con ese nombre');
+  if (id) {
+    const ing = r.ingredients.find(x => x.id === id); if (!ing) throw new HttpError(404, 'NO_INGREDIENT', 'Insumo no encontrado');
+    ing.name = name; if (UNITS.includes(b.unit)) ing.unit = b.unit; ing.lowStock = Math.max(0, Number(b.lowStock) || 0); ing.cost = Math.max(0, Math.round(Number(b.cost) || 0)); if ('active' in b) ing.active = !!b.active;
+    audit(r, ctx.me.id, 'ingredient.update', 'ingredient', ing.id); return ing;
+  }
+  const ing: Ingredient = { id: uid('in_'), name, unit: UNITS.includes(b.unit) ? b.unit : 'u', stock: 0, lowStock: Math.max(0, Number(b.lowStock) || 0), cost: Math.max(0, Math.round(Number(b.cost) || 0)), active: true };
+  r.ingredients.push(ing);
+  if (Number(b.stock) > 0) ingredientMove(r, ctx, ing, Number(b.stock), 'entry', null, 'Existencia inicial');
+  audit(r, ctx.me.id, 'ingredient.create', 'ingredient', ing.id, { name }); return ing;
+}
+export function moveIngredient(r: RestaurantData, ctx: Ctx, id: string, b: any) {
+  need(ctx, 'inventory.manage');
+  const ing = r.ingredients.find(x => x.id === id); if (!ing) throw new HttpError(404, 'NO_INGREDIENT', 'Insumo no encontrado');
+  const qty = Math.round(Number(b.qty) * 1000) / 1000; const note = str(b.note, 200);
+  if (b.kind === 'entry') { if (!(qty > 0)) throw bad('BAD_QTY', 'Cantidad inválida'); ingredientMove(r, ctx, ing, qty, 'entry', null, note) }
+  else if (b.kind === 'waste') { if (!(qty > 0) || note.length < 3) throw bad('NEED_REASON', 'Escribe la cantidad y el motivo de la pérdida'); ingredientMove(r, ctx, ing, -qty, 'waste', null, note) }
+  else if (b.kind === 'adjust') { if (!(qty >= 0) || note.length < 3) throw bad('NEED_REASON', 'Escribe el conteo y el motivo'); ingredientMove(r, ctx, ing, qty - ing.stock, 'adjust', null, `Conteo físico: ${note}`) }
+  else throw bad('BAD_KIND', 'Movimiento inválido');
+  audit(r, ctx.me.id, 'ingredient.move', 'ingredient', ing.id, { kind: b.kind, qty, stock: ing.stock });
+  return ing;
+}
+export function setRecipe(r: RestaurantData, ctx: Ctx, productId: string, b: any) {
+  need(ctx, 'inventory.manage');
+  const p = r.products.find(x => x.id === productId); if (!p) throw new HttpError(404, 'NO_PRODUCT', 'Producto no encontrado');
+  const lines = (Array.isArray(b.recipe) ? b.recipe.slice(0, 30) : []).map((l: any) => {
+    if (!r.ingredients.some(x => x.id === l.ingredientId)) throw bad('NO_INGREDIENT', 'Insumo no válido en la receta');
+    const qty = Math.round(Number(l.qty) * 1000) / 1000; if (!(qty > 0)) throw bad('BAD_QTY', 'Cada insumo necesita una cantidad mayor que cero');
+    return { ingredientId: l.ingredientId, qty };
+  });
+  if (new Set(lines.map((l: any) => l.ingredientId)).size !== lines.length) throw bad('DUP', 'Un insumo aparece dos veces en la receta');
+  p.recipe = lines;
+  audit(r, ctx.me.id, 'recipe.update', 'product', p.id, { lines: lines.length });
+  return p;
+}

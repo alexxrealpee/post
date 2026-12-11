@@ -9,7 +9,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import type {
   Settings, Employee, EmployeeSecret, Floor, Category, Product, Customer, Order, Ticket, Payment, Refund,
-  Shift, Handover, Rating, AuditEntry, Notification, Receivable, StockMove,
+  Shift, Handover, Rating, AuditEntry, Notification, Receivable, StockMove, Ingredient, HeldSale,
 } from '@pos/shared';
 
 export interface RestaurantData {
@@ -21,6 +21,7 @@ export interface RestaurantData {
   shifts: Shift[]; handovers: Handover[]; ratings: Rating[];
   audit: AuditEntry[]; notifications: Notification[];
   receivables: Receivable[]; stockMoves: StockMove[];
+  ingredients: Ingredient[]; held: HeldSale[];
   seq: { order: number; ticket: number };
   idem: Record<string, { paymentId: string; at: number }>;
 }
@@ -45,9 +46,14 @@ let dirty = false; let timer: NodeJS.Timeout | null = null;
 export const startupNotes: string[] = [];
 
 /** Completa campos nuevos en datos guardados por versiones anteriores, sin perder nada. */
+export const receiptToken = () => crypto.randomBytes(12).toString('base64url');
 export function normalize(r: RestaurantData) {
-  r.receivables ||= []; r.stockMoves ||= [];
-  for (const p of r.products) { p.trackStock ??= false; p.stock ??= 0; p.lowStock ??= 5 }
+  r.receivables ||= []; r.stockMoves ||= []; r.ingredients ||= []; r.held ||= [];
+  const st = r.settings as any;
+  st.branch ??= 'Principal'; st.nit ??= ''; st.address ??= ''; st.phone ??= ''; st.receiptFooter ??= '¡Gracias por tu visita!';
+  st.tax ??= { enabled: false, name: 'Impoconsumo', rate: 8, included: true };
+  for (const p of r.products) { p.trackStock ??= false; p.stock ??= 0; p.lowStock ??= 5; p.recipe ??= [] }
+  for (const o of r.orders) { o.receiptToken ??= receiptToken(); o.prints ??= []; o.discount ??= null; o.tax ??= null }
   for (const c of r.customers) { c.docType ??= ''; c.docNumber ??= '' }
   for (const o of r.orders) { o.receiptType ??= 'simple'; o.split ??= null }
   for (const p of r.payments) { p.partId ??= null; p.receivableId ??= null }

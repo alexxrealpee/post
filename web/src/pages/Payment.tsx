@@ -109,31 +109,7 @@ export function PaymentModal({ order, onClose, onDone, onBlocked, part, receivab
   );
 }
 
-export function Receipt({ order }: { order: Order }) {
-  const { s, emp, tableName } = useStore();
-  const ps = s.payments.filter(p => p.orderId === order.id && p.status === 'ok');
-  const cu = s.customers.find(c => c.id === order.customerId);
-  return (
-    <div className="receipt">
-      <div className="center"><b>{s.settings.name}</b><br />{tableName(order)} · Pedido #{order.number}<br />{fmtDateTime(order.paidAt || Date.now())}</div>
-      <div>{'-'.repeat(34)}</div>
-      {order.items.filter(i => i.status !== 'cancelled').map(i => <div key={i.id} className="rr"><span>{i.qty} {i.name}</span><span>{money(itemTotal(i))}</span></div>)}
-      {order.delivery?.fee ? <div className="rr"><span>Domicilio</span><span>{money(order.delivery.fee)}</span></div> : null}
-      <div>{'-'.repeat(34)}</div>
-      <div className="rr"><b>TOTAL</b><b>{money(orderTotal(order))}</b></div>
-      {ps.flatMap(p => p.lines.map((l, j) => <div key={p.id + j} className="rr"><span>{p.splitLabel && j === 0 ? `${p.splitLabel}: ` : ''}{l.methodName}{l.reference ? ` ${l.reference}` : ''}</span><span>{money(l.amount)}</span></div>))}
-      {ps.filter(p => p.cashReceived > 0).map(p => <div key={p.id + 'r'} className="rr"><span>Efectivo recibido</span><span>{money(p.cashReceived)}</span></div>)}
-      {order.status === 'credit' && <div className="rr"><b>SALDO POR COBRAR</b><b>{money(orderTotal(order) - ps.reduce((a, p) => a + p.amount, 0))}</b></div>}
-      {ps.some(p => p.change) && <div className="rr"><span>Cambio</span><span>{money(ps.reduce((a, p) => a + p.change, 0))}</span></div>}
-      <div>{'-'.repeat(34)}</div>
-      <div>{RECEIPT_LABEL[order.receiptType || 'simple']}</div>
-      <div>Cliente: {cu ? cu.name : 'Consumidor final'}</div>
-      {cu && order.receiptType === 'nominal' && cu.docNumber && <div>{cu.docType} {cu.docNumber}</div>}
-      <div>Atendió: {emp(ps[ps.length - 1]?.cashierId || order.createdBy)}</div>
-      <div className="center" style={{ marginTop: 8 }}>Comprobante de pago, no es factura electrónica.<br />¡Gracias por tu visita!</div>
-    </div>
-  );
-}
+export { ReceiptView as Receipt } from './Receipt';
 
 const RLAB = ['', 'Muy mala', 'Mala', 'Regular', 'Buena', '¡Excelente!'];
 /** Pantalla para que el cliente califique la atención en caja. */

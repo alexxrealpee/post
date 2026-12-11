@@ -1,10 +1,10 @@
 // Reglas del negocio. Cada función corre dentro de mutate() y valida todo del lado del servidor.
 import {
   type Order, type OrderItem, type OrderType, type Ticket, type Payment, type PaymentLine, type Shift, type Handover,
-  type Counts, type CashCount, type Station, type Thresholds, type Notification, type Role, type Product, type StockReason,
+  type Counts, type CashCount, type Station, type Thresholds, type Notification, type Role, type Product, type StockReason, type Ingredient,
   DENOMINATIONS, countTotal, itemTotal, orderTotal, blocksCharge, splitStatus,
 } from '@pos/shared';
-import { uid, audit, HttpError, type RestaurantData } from './store.js';
+import { uid, audit, receiptToken, HttpError, type RestaurantData } from './store.js';
 import { can, need, type Ctx } from './auth.js';
 
 const bad = (code: string, msg: string, extra?: Record<string, unknown>) => new HttpError(400, code, msg, extra);
@@ -50,7 +50,31 @@ function applyStock(r: RestaurantData, ctx: Ctx, o: Order, items: OrderItem[]) {
     const p = r.products.find(x => x.id === i.productId);
     i.stockApplied = true;
     if (p?.trackStock) stockMove(r, ctx, p, -i.qty, 'sale', o.id);
+    if (p) recipeMove(r, ctx, p, -i.qty, 'sale', o.id, `${i.qty}× ${p.name}`);
   }
+}
+/** Movimiento de insumos según la receta del producto (units negativas = consumo). */
+export function recipeMove(r: RestaurantData, ctx: Ctx, p: Product, units: number, reason: StockReason, orderId: string | null, note = '') {
+  for (const l of p.recipe || []) {
+    const ing = r.ingredients.find(x => x.id === l.ingredientId); if (!ing) continue;
+    ingredientMove(r, ctx, ing, units * l.qty, reason, orderId, note);
+  }
+}
+export function ingredientMove(r: RestaurantData, ctx: Ctx, ing: Ingredient, qty: number, reason: StockReason, orderId: string | null, note = '') {
+  const before = ing.stock;
+  if (qty) ing.stock = Math.round((ing.stock + qty) * 1000) / 1000;
+  r.stockMoves.push({ id: uid('sm_'), productId: ing.id, target: 'ingredient', name: ing.name, qty: Math.round(qty * 1000) / 1000, after: ing.stock, reason, orderId, note, by: ctx.me.id, at: Date.now() });
+  if (r.stockMoves.length > 20000) r.stockMoves.splice(0, r.stockMoves.length - 20000);
+  if (qty < 0 && before > ing.lowStock && ing.stock <= ing.lowStock) notify(r, { toEmployeeId: null, toRole: 'owner', kind: 'stock.low', text: ing.stock <= 0 ? `Se agotó el insumo ${ing.name}` : `Quedan ${ing.stock} ${ing.unit} de ${ing.name}`, orderId });
+}
+/** Insumo apartado por productos aún no enviados en pedidos abiertos. */
+function reservedIngredients(r: RestaurantData) {
+  const res: Record<string, number> = {};
+  for (const o of r.orders) if (o.status === 'open') for (const i of o.items) if (i.status === 'pending') {
+    const p = r.products.find(x => x.id === i.productId);
+    for (const l of p?.recipe || []) res[l.ingredientId] = (res[l.ingredientId] || 0) + l.qty * i.qty;
+  }
+  return res;
 }
 /** Si cambian los productos de una cuenta dividida que aún no tiene pagos por persona, la división se rehace. */
 function touchSplit(r: RestaurantData, o: Order) {
@@ -93,6 +117,8 @@ export function createOrder(r: RestaurantData, ctx: Ctx, b: any): Order {
     id: uid('o_'), number: ++r.seq.order, type, status: 'open', floorId, tableId, waiterId, customerId,
     createdAt: Date.now(), createdBy: ctx.me.id, firstSentAt: null, servedAt: null, paidAt: null,
     pickupAt: type === 'takeaway' && b.pickupAt ? int(b.pickupAt, 0, 9e15) : null, delivery, items: [], note: str(b.note, 300),
+    receiptType: 'simple', split: null, discount: null, prints: [], receiptToken: receiptToken(),
+    tax: r.settings.tax?.enabled ? { ...r.settings.tax } : null,
   };
   r.orders.push(o);
   audit(r, ctx.me.id, 'order.create', 'order', o.id, { type, tableId, waiterId });
@@ -146,6 +172,14 @@ export function addItem(r: RestaurantData, ctx: Ctx, orderId: string, b: any) {
   if (p.trackStock) {
     const free = p.stock - reserved(r, p.id);
     if (free < qty) throw bad('NO_STOCK', free > 0 ? `Solo quedan ${free} de ${p.name}` : `${p.name} está agotado`);
+  }
+  if (p.recipe?.length) {
+    const res = reservedIngredients(r);
+    for (const l of p.recipe) {
+      const ing = r.ingredients.find(x => x.id === l.ingredientId); if (!ing) continue;
+      const free = ing.stock - (res[ing.id] || 0);
+      if (free < l.qty * qty) throw bad('NO_STOCK', `No alcanza ${ing.name} para ${qty} ${p.name} (quedan ${Math.max(0, Math.round(free * 100) / 100)} ${ing.unit})`);
+    }
   }
   const variant = b.variantId ? p.variants.find(v => v.id === b.variantId) : null;
   if (b.variantId && !variant) throw bad('NO_VARIANT', 'Variación no válida');
@@ -226,9 +260,15 @@ export function cancelItem(r: RestaurantData, ctx: Ctx, orderId: string, itemId:
   target.status = 'cancelled'; target.cancel = { by: ctx.me.id, at: now, reason };
   // Inventario: si cocina no lo había empezado vuelve a existencias; si ya se preparó queda como pérdida.
   const prod = r.products.find(x => x.id === target.productId);
+  const back = prev === 'sent' || (prev === 'delivered' && target.station === 'direct');
   if (target.stockApplied && prod?.trackStock) {
-    if (prev === 'sent' || (prev === 'delivered' && target.station === 'direct')) stockMove(r, ctx, prod, qty, 'cancel_return', o.id, reason);
+    if (back) stockMove(r, ctx, prod, qty, 'cancel_return', o.id, reason);
     else stockMove(r, ctx, prod, 0, 'waste', o.id, `${qty} u. · ${reason}`);
+  }
+  // Insumos de la receta: vuelven si cocina no había empezado; si ya se preparó, quedan como pérdida.
+  if (target.stockApplied && prod?.recipe?.length) {
+    if (back) recipeMove(r, ctx, prod, qty, 'cancel_return', o.id, reason);
+    else for (const l of prod.recipe) { const ing = r.ingredients.find(x => x.id === l.ingredientId); if (ing) ingredientMove(r, ctx, ing, 0, 'waste', o.id, `${l.qty * qty} ${ing.unit} · ${reason}`) }
   }
   touchSplit(r, o);
   if (i.station !== 'direct') {

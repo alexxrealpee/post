@@ -23,7 +23,7 @@ export function Login({ onLogged, theme, toggleTheme }: { onLogged: () => void; 
 
   const head = (
     <div className="row between" style={{ marginBottom: 20 }}>
-      <div className="row"><span className="logo">R</span><div><h2>RYYCO POS</h2><div className="muted small">{staff?.name || 'Punto de venta'}</div></div></div>
+      <div className="row"><img src={theme === 'dark' ? '/ryyco-logo.svg' : '/ryyco-logo-light.svg'} alt="RYYCO" style={{ height: 44 }} /><div><h2>POS</h2><div className="muted small">{staff?.name || 'Punto de venta'}</div></div></div>
       <button className="btn ghost icon" onClick={toggleTheme} aria-label="Cambiar tema">{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button>
     </div>
   );
@@ -32,7 +32,7 @@ export function Login({ onLogged, theme, toggleTheme }: { onLogged: () => void; 
   if (boot.needsSetup) return <div className="login"><div className="box card">{head}<Setup onDone={id => { try { localStorage.setItem('ryyco-pos-rid', id) } catch { /* */ } location.reload() }} /></div></div>;
   if (!rid) return (
     <div className="login"><div className="box card">{head}<h3 style={{ marginBottom: 10 }}>Elige el restaurante</h3>
-      <div className="col">{boot.restaurants.map(r => <button key={r.id} className="btn lg block" onClick={() => setRid(r.id)}>{r.name}</button>)}</div>
+      <div className="col">{boot.restaurants.map((r: any) => <button key={r.id} className="btn lg block" onClick={() => setRid(r.id)}>{r.name}{r.branch ? <span className="faint">· Sucursal {r.branch}</span> : null}</button>)}</div>
     </div></div>
   );
   return (
@@ -42,6 +42,7 @@ export function Login({ onLogged, theme, toggleTheme }: { onLogged: () => void; 
         <>
           <h3 style={{ marginBottom: 4 }}>¿Quién eres?</h3>
           <p className="muted small" style={{ margin: '0 0 14px' }}>Cada persona entra con su propio PIN. Todo lo que hagas queda a tu nombre.</p>
+          {boot.restaurants.length > 1 && <button className="btn sm ghost" style={{ marginBottom: 10 }} onClick={() => { setStaff(null); setRid('') }}>Cambiar de restaurante o sucursal</button>}
           {!staff ? <Loader2 className="spin" /> : (
             <div className="staff">
               {staff.staff.map(p => (

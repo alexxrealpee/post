@@ -37,7 +37,7 @@ DEMO_PIN=4321 OWNER_PIN=1234 npm run seed:demo -w server
 ```bash
 npm run dev -w server   # API con recarga automática (puerto 8787)
 npm run dev -w web      # interfaz con Vite (puerto 5173, reenvía /api al servidor)
-npm test                # 21 pruebas de escenarios contra la API real (dos etapas)
+npm test                # 28 pruebas de escenarios contra la API real (tres etapas)
 npm run typecheck
 ```
 
@@ -239,6 +239,86 @@ Un administrador puede autorizar que el saldo quede como cuenta por cobrar:
 | 14. Sin duplicados | Pasa: doble clic en venta rápida y en pago por persona |
 | 15. Modo claro y oscuro | Revisado en el navegador (escritorio, tableta y celular) |
 
+## Tercera etapa: organización operativa, comprobante y recetas
+
+Toma como referencia el bosquejo de la asesora, que define la organización y el flujo de trabajo, no el diseño gráfico. Se aplica el sistema visual de los paneles RYYCO: blanco, negro y grises, acento azul y el logotipo oficial. Las variantes del logo para tema claro, tema oscuro y el gorro solo están en `web/public/`.
+
+### Navegación
+
+- **Ocho módulos:** Ventas, Mesas, Cocina, Caja, Inventarios, Clientes, Reportes y Configuración. Cada usuario ve solo los autorizados.
+- **Secciones dentro de cada módulo:**
+  - Ventas: Venta rápida y Pedidos.
+  - Caja: Mi caja, Turnos y arqueos, y Cuentas por cobrar.
+  - Inventarios: Existencias e insumos, y Productos y carta.
+  - Configuración: Restaurante y Empleados.
+- **Barra superior:** restaurante y sucursal, fecha y hora, conexión, estado del turno de caja, botón **Nueva venta** (F2) y usuario con su cargo.
+- **Teclado:**
+  - `Alt + número` cambia de módulo y `Alt + B` contrae el menú.
+  - En ventas: `/` busca, `Enter` agrega el primer resultado, `F4` suspende, `F9` cobra y `F2` inicia una venta nueva.
+
+### Ventas
+
+- **Catálogo.**
+  - Búsqueda instantánea: primero aparece lo que empieza por el texto buscado.
+  - Filtros por categoría, vista en cuadrícula o compacta, botón «+» de adición rápida, y opciones y adicionales.
+  - Los productos agotados se distinguen claramente, ya sea por existencias propias o por falta de insumos de la receta.
+- **Pedido activo.**
+  - Cantidades editables y observación por producto.
+  - Cada producto indica su destino: cocina, bar o entrega directa.
+  - Muestra subtotal, descuento, impuesto (incluido o adicional, según la configuración) y total.
+- **Descuentos.**
+  - Por porcentaje o por valor, con motivo obligatorio.
+  - Quien no tiene el permiso «Aplicar descuentos» necesita el PIN de un administrador en el mismo equipo.
+  - Quedan en la auditoría y en el panel.
+- **Venta en espera.**
+  - «Suspender» guarda la venta en curso en el servidor y cualquier caja puede recuperarla. Si dos cajas intentan recuperarla al tiempo, solo una lo logra.
+  - «Nueva venta» con productos en la cuenta la deja en espera automáticamente, para que no se pierda.
+- **Dividir o pagar por partes.** La cuenta pasa a ser un pedido con su comanda, sin duplicarse aunque se repita el clic, y se usan la división y los pagos parciales ya existentes.
+- **Resumen del día.** Ventas, pedidos y satisfacción aparecen solo para quien tiene permiso de reportes. Al cajero no se le muestran, para no romper el arqueo ciego.
+
+### Comprobante
+
+- **Panel lateral desplegable** que se abre al cobrar. Se puede desactivar y no quita espacio de trabajo: se cierra con `Esc` o al seguir vendiendo.
+- **Vista previa, impresión y PDF.** La impresión es térmica de 80 mm desde el navegador, y el PDF digital también mide 80 mm.
+- **Reimpresión con trazabilidad.** Cada impresión o descarga queda registrada con usuario, equipo y hora. Las copias llevan «COPIA N.º X» y quedan en la auditoría (`receipt.*`).
+- **Identificación.** Incluye restaurante, sucursal, NIT, dirección, número de pedido y código de transacción.
+- **Diferencia fiscal.** El comprobante dice «COMPROBANTE INTERNO DE VENTA — No es factura electrónica de venta».
+- **QR con función.** Abre `/v/<código>`, una página pública que confirma que la venta existe (número, fecha, total y estado) sin mostrar datos del cliente ni del personal.
+
+### Inventario por recetas e insumos
+
+- **Insumos** con unidad de medida (unidades, gramos, kilos, mililitros o litros), existencias, alerta de mínimo y costo. Se registran entradas, conteos físicos y pérdidas, siempre con motivo.
+- **Recetas.** Cada producto define cuánto consume de cada insumo por unidad vendida. La pantalla muestra para cuántas unidades alcanzan los insumos y el costo de la receta (con su porcentaje sobre el precio).
+- **Descuento automático.** Al vender se descuentan los insumos **una sola vez**, sin importar cuántas personas o pagos cubran la cuenta.
+- **Cancelaciones.** Si se cancela algo que cocina no había empezado, los insumos vuelven; si ya se preparó, se registran como pérdida.
+- **Sin insumos suficientes,** el producto no se puede vender.
+
+### Sucursales
+
+- El propietario crea sucursales desde Configuración.
+- Cada sucursal es un espacio aislado, con su propia caja, inventario, pedidos, clientes y empleados.
+- Al crearse copia la carta, las recetas y la configuración, con existencias en cero.
+- El propietario entra con su mismo PIN, y en el ingreso se elige el restaurante y la sucursal.
+
+### Pruebas de la tercera etapa (`server/test/stage3.test.ts`, 7 pruebas)
+
+| Prueba | Resultado |
+|---|---|
+| Recetas: una sola afectación por producto, bloqueo sin insumos, devolución al cancelar | Pasa |
+| Descuentos: permiso o PIN de administrador, motivo, auditoría, total correcto | Pasa |
+| Impuesto incluido (30.000 contiene 2.222) y adicional (30.000 + 8 % = 32.400) | Pasa |
+| Comprobante: verificación por QR sin datos personales y reimpresión con trazabilidad | Pasa |
+| Ventas en espera: recuperar desde otra caja, solo una vez | Pasa |
+| Carrito a pedido, pago parcial y mixto, y cierre de caja con cuadre | Pasa |
+| Sucursales: creación por el dueño, aislamiento y misma carta | Pasa |
+
+En total hay **28 pruebas automáticas** (12 + 9 + 7). Además se recorrieron en el navegador:
+
+- venta rápida con nota, descuento con PIN, pago en efectivo, comprobante, impresión y PDF;
+- suspender y recuperar en otra caja (tableta), y nueva venta con F2;
+- vista compacta, verificación del QR, insumos y recetas en tema oscuro, y celular;
+- los flujos de las etapas anteriores: mesas, cocina, cuenta dividida, cuentas por cobrar, entrega de caja y plano.
+
 ## Limitaciones conocidas (antes de producción)
 
 1. **Base JSON.** Sirve para validar con un restaurante y algunos dispositivos. Todo vive en un solo proceso, que debe ser uno solo: no se pueden levantar varias copias del servidor. Para varios restaurantes o mucho volumen hay que migrar a una base de datos (ver abajo).
@@ -248,9 +328,13 @@ Un administrador puede autorizar que el saldo quede como cuenta por cobrar:
 5. **Sin impresora de comandas.** El comprobante se imprime desde el navegador; no hay impresión directa a impresoras térmicas de cocina.
 6. **Sincronización con RYYCO preparada, no conectada.** Productos y clientes tienen el campo `ryycoId`, pero no hay credenciales ni conexión configuradas. No se simula ninguna sincronización.
 7. **Hosting.** Necesita Node.js y un disco persistente: Hostinger con Node.js, un VPS o Render con disco. Un hosting solo de archivos estáticos no sirve.
-8. **Inventario por producto, no por ingredientes.** No hay recetas, por ejemplo una porción de pollo que descuente pollo, aceite y empaque. Sirve para productos contables como bebidas o porciones.
+8. **Recetas por producto.** Las opciones y adiciones no consumen insumos propios; por ejemplo, «Alitas x12» descuenta lo mismo que la receta base. Tampoco hay compras a proveedores ni costo promedio ponderado.
 9. **Identificación sin verificar.** Se valida el formato, pero no se consulta la DIAN ni la Registraduría.
 10. **Comprobante con datos del cliente.** No es factura electrónica; queda listo para conectarse a un proveedor de facturación.
+11. **Sucursales.** Cada sucursal es un espacio aislado. Todavía no hay reportes consolidados de todas las sucursales ni gestión central de empleados entre ellas.
+12. **Impresión.** La impresión térmica se hace desde el navegador (papel de 80 mm). No hay controlador directo para impresoras de cocina ni apertura automática del cajón monedero.
+13. **QR de verificación.** Solo funciona si el servidor tiene una dirección pública (dominio con HTTPS).
+14. **Descuentos sin tope.** No hay un máximo configurable por cargo; el control es el permiso, el PIN y la auditoría.
 
 ## Migración a una base de datos estructurada
 

@@ -29,7 +29,7 @@ mutate(r.id, rr => {
   rr.categories.find(c => c.id === beb)!.thresholds = { green: 3, yellow: 6, orange: 10 };
   const P = (categoryId: string, illustration: string, name: string, price: number, desc = '', extra: Partial<Product> = {}) => rr.products.push({
     id: uid('pr_'), categoryId, name, desc, price, photo: null, available: true, prepMinutes: null, station: null,
-    variants: [], addons: [], isCombo: false, comboItems: '', thresholds: null, ryycoId: null, illustration, trackStock: false, stock: 0, lowStock: 5, ...extra,
+    variants: [], addons: [], isCombo: false, comboItems: '', thresholds: null, ryycoId: null, illustration, trackStock: false, stock: 0, lowStock: 5, recipe: [], ...extra,
   });
   const salsas = [{ id: uid('ad_'), name: 'Salsa BBQ extra', price: 1500 }, { id: uid('ad_'), name: 'Queso gratinado', price: 3000 }];
   P(pollo, 'presa2', 'Pollo apanado 2 presas', 16900, 'Pierna y contramuslo crocantes', { addons: salsas, prepMinutes: 12 });
@@ -46,7 +46,14 @@ mutate(r.id, rr => {
   P(beb, 'gaseosa', 'Gaseosa personal', 4500, '', { trackStock: true, stock: 48, lowStock: 12 }); P(beb, 'litro', 'Gaseosa 1,5 L', 8900, '', { trackStock: true, stock: 18, lowStock: 6 });
   P(beb, 'limonada', 'Limonada natural', 6500, '', { station: 'bar' }); P(beb, 'jugo', 'Jugo natural', 6900, 'Mango, mora o maracuyá', { station: 'bar', variants: [{ id: uid('v_'), name: 'En agua', priceDelta: 0 }, { id: uid('v_'), name: 'En leche', priceDelta: 1000 }] });
   P(beb, 'agua', 'Agua', 3500, '', { trackStock: true, stock: 30, lowStock: 8 });
-  P(post, 'helado', 'Helado de vainilla', 4900); P(post, 'brownie', 'Brownie con helado', 8900, '', { station: 'kitchen' });
+  P(post, 'helado', 'Helado de vainilla', 4900);
+  // Insumos y recetas de ejemplo: cada venta descuenta los insumos de su receta.
+  const ING = (name: string, unit: 'u' | 'g', stock: number, lowStock: number, cost: number) => { const i = { id: uid('in_'), name, unit, stock, lowStock, cost, active: true }; rr.ingredients.push(i); return i.id };
+  const presa = ING('Presas de pollo', 'u', 200, 30, 3500), papa = ING('Papa precocida', 'g', 25000, 4000, 9), ala = ING('Alitas', 'u', 120, 24, 1200);
+  const rec = (name: string, lines: [string, number][]) => { const p = rr.products.find(x => x.name === name); if (p) p.recipe = lines.map(([ingredientId, qty]) => ({ ingredientId, qty })) };
+  rec('Pollo apanado 2 presas', [[presa, 2]]); rec('Pollo apanado 4 presas', [[presa, 4]]); rec('Balde 8 presas', [[presa, 8]]);
+  rec('Alitas BBQ', [[ala, 6]]); rec('Combo personal', [[presa, 2], [papa, 150]]); rec('Combo familiar', [[presa, 8], [papa, 600]]);
+  rec('Papas a la francesa', [[papa, 200]]); P(post, 'brownie', 'Brownie con helado', 8900, '', { station: 'kitchen' });
 });
 flushSync();
 console.log(`\nRestaurante de demostración creado: ${r.settings.name}\n`);

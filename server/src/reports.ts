@@ -3,6 +3,7 @@
 import { orderTotal, itemTotal, type Order, ORDER_TYPE_LABEL } from '@pos/shared';
 import type { RestaurantData } from './store.js';
 import { expectedCash } from './logic.js';
+import { orderBreakdown } from '@pos/shared';
 import { receivableDue } from './sales.js';
 
 const DAY = 86400000;
@@ -81,6 +82,8 @@ export function report(r: RestaurantData, from: number, to: number) {
       cashShort: shifts.filter(s => s.diff < 0).reduce((a, s) => a + s.diff, 0), cashOver: shifts.filter(s => s.diff > 0).reduce((a, s) => a + s.diff, 0),
       ratingAvg: avg(ratings.map(x => x.stars)), ratingCount: ratings.length,
       received: cur.payments.reduce((a, p) => a + p.amount, 0),
+      discounts: cur.orders.reduce((a, o) => a + orderBreakdown(o).discount, 0),
+      taxes: cur.orders.reduce((a, o) => a + orderBreakdown(o).tax, 0),
       creditInPeriod: r.receivables.filter(x => x.at >= from && x.at < to).reduce((a, x) => a + x.amount, 0),
       receivablesOpen: r.receivables.filter(x => x.status === 'open').reduce((a, x) => a + receivableDue(r, x), 0),
       receivablesOpenCount: r.receivables.filter(x => x.status === 'open').length,

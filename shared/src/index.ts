@@ -21,12 +21,13 @@ export type Permission =
   | 'customers.manage'
   | 'settings.manage'
   | 'debts.authorize'    // autorizar cuentas por cobrar (dejar saldo pendiente)
+  | 'discounts.apply'    // aplicar descuentos a una venta
   | 'inventory.manage';  // existencias, entradas y ajustes de inventario
 
 export const ALL_PERMISSIONS: Permission[] = [
   'orders.take', 'orders.charge', 'orders.cancelSent', 'kitchen.work', 'cash.operate', 'cash.audit',
   'payments.void', 'reports.view', 'employees.manage', 'menu.manage', 'floor.manage', 'customers.manage', 'settings.manage',
-  'debts.authorize', 'inventory.manage',
+  'debts.authorize', 'inventory.manage', 'discounts.apply',
 ];
 export const PERMISSION_LABEL: Record<Permission, string> = {
   'orders.take': 'Tomar pedidos', 'orders.charge': 'Cobrar', 'orders.cancelSent': 'Cancelar productos enviados',
@@ -34,13 +35,13 @@ export const PERMISSION_LABEL: Record<Permission, string> = {
   'payments.void': 'Anular pagos y reembolsar', 'reports.view': 'Ver reportes y finanzas', 'employees.manage': 'Administrar empleados',
   'menu.manage': 'Administrar la carta', 'floor.manage': 'Organizar el plano', 'customers.manage': 'Administrar clientes',
   'settings.manage': 'Configuración del restaurante', 'debts.authorize': 'Autorizar cuentas por cobrar',
-  'inventory.manage': 'Administrar inventario',
+  'inventory.manage': 'Administrar inventario', 'discounts.apply': 'Aplicar descuentos',
 };
 
 export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   owner: [...ALL_PERMISSIONS],
   admin: ['orders.take', 'orders.charge', 'orders.cancelSent', 'kitchen.work', 'cash.operate', 'cash.audit', 'payments.void',
-    'reports.view', 'menu.manage', 'floor.manage', 'customers.manage', 'debts.authorize', 'inventory.manage'],
+    'reports.view', 'menu.manage', 'floor.manage', 'customers.manage', 'debts.authorize', 'inventory.manage', 'discounts.apply'],
   cashier: ['orders.take', 'orders.charge', 'cash.operate', 'customers.manage'],
   // El mesero puede buscar y registrar clientes en sus pedidos, pero no administrar la base completa.
   waiter: ['orders.take'],
@@ -79,12 +80,27 @@ export interface Product {
   illustration?: string;
   /** Inventario por unidad de producto. Si trackStock es falso no se controla. */
   trackStock: boolean; stock: number; lowStock: number;
+  /** Receta: insumos que consume cada unidad vendida. */
+  recipe: RecipeLine[];
+}
+export type Unit = 'u' | 'g' | 'kg' | 'ml' | 'l';
+export const UNIT_LABEL: Record<Unit, string> = { u: 'unidades', g: 'gramos', kg: 'kilos', ml: 'mililitros', l: 'litros' };
+export interface Ingredient { id: string; name: string; unit: Unit; stock: number; lowStock: number; cost: number; active: boolean }
+export interface RecipeLine { ingredientId: string; qty: number }
+/** Cuántas unidades de un producto alcanzan con los insumos disponibles (Infinity si no tiene receta). */
+export function recipeCapacity(p: Pick<Product, 'recipe'>, ingredients: Pick<Ingredient, 'id' | 'stock'>[], reserved: Record<string, number> = {}) {
+  let cap = Infinity;
+  for (const l of p.recipe || []) {
+    const ing = ingredients.find(x => x.id === l.ingredientId); if (!ing || l.qty <= 0) continue;
+    cap = Math.min(cap, Math.floor(((ing.stock - (reserved[ing.id] || 0)) + 1e-9) / l.qty));
+  }
+  return Math.max(0, cap);
 }
 export type StockReason = 'sale' | 'cancel_return' | 'waste' | 'entry' | 'adjust';
 export const STOCK_REASON_LABEL: Record<StockReason, string> = {
   sale: 'Venta', cancel_return: 'Devuelto por cancelación', waste: 'Pérdida', entry: 'Entrada', adjust: 'Ajuste',
 };
-export interface StockMove { id: string; productId: string; name: string; qty: number; after: number; reason: StockReason; orderId: string | null; note: string; by: string; at: number }
+export interface StockMove { id: string; productId: string; target?: 'product' | 'ingredient'; name: string; qty: number; after: number; reason: StockReason; orderId: string | null; note: string; by: string; at: number }
 
 export interface FloorItem {
   id: string; type: 'mesa' | 'caja' | 'cocina' | 'bano' | 'entrada' | 'escalera';
@@ -150,7 +166,18 @@ export interface Order {
   delivery: { address: string; reference: string; phone: string; fee: number; status: DeliveryStatus; courier: string } | null;
   items: OrderItem[]; note: string;
   receiptType?: ReceiptType; split?: Split | null; quick?: boolean;
+  discount?: Discount | null;
+  /** Impuesto vigente al crear el pedido (si el restaurante lo tiene activo). */
+  tax?: TaxConfig | null;
+  /** Código para verificar el comprobante con el QR, sin datos personales. */
+  receiptToken?: string;
+  /** Trazabilidad de impresiones y descargas del comprobante. */
+  prints?: { at: number; by: string; action: 'print' | 'download'; terminal: string }[];
 }
+export interface Discount { kind: 'percent' | 'amount'; value: number; reason: string; by: string; approvedBy: string; at: number }
+export interface TaxConfig { enabled: boolean; name: string; rate: number; included: boolean }
+/** Venta en espera: se suspende para atender a otro cliente y se recupera después (desde cualquier caja). */
+export interface HeldSale { id: string; label: string; items: { productId: string; qty: number; variantId?: string; addonIds: string[]; note: string }[]; total: number; customer: unknown; receiptType: ReceiptType; by: string; terminal: string; at: number }
 
 export type PaymentKind = 'cash' | 'debit' | 'credit' | 'wallet' | 'transfer' | 'other';
 export interface PaymentMethod { id: string; name: string; kind: PaymentKind; active: boolean; requiresReference: boolean }
@@ -208,6 +235,9 @@ export interface Notification { id: string; at: number; toEmployeeId: string | n
 export interface Settings {
   name: string; currency: 'COP'; assignedBase: number; thresholds: Thresholds; deliveryFee: number;
   paymentMethods: PaymentMethod[]; ratingTags: string[];
+  /** Sucursal y datos que identifican al restaurante en el comprobante. */
+  branch: string; nit: string; address: string; phone: string; receiptFooter: string;
+  tax: TaxConfig;
 }
 
 /** Estado que el servidor envía al navegador según el rol (ya filtrado). */
@@ -221,6 +251,7 @@ export interface ClientState {
   shifts: Shift[]; handovers: Handover[]; // vacíos salvo cash.audit
   ratings: Rating[]; notifications: Notification[];
   receivables: Receivable[]; stockMoves: StockMove[];
+  ingredients: Ingredient[]; heldSales: HeldSale[];
 }
 
 // ---------- utilidades ----------
@@ -228,8 +259,19 @@ export const money = (v: number) => new Intl.NumberFormat('es-CO', { style: 'cur
 export function itemTotal(i: Pick<OrderItem, 'unitPrice' | 'qty' | 'addons'>) {
   return (i.unitPrice + (i.addons || []).reduce((a, x) => a + x.price, 0)) * i.qty;
 }
-export function orderTotal(o: Pick<Order, 'items' | 'delivery'>) {
-  return o.items.filter(i => i.status !== 'cancelled').reduce((a, i) => a + itemTotal(i), 0) + (o.delivery?.fee || 0);
+/** Subtotal, descuento, impuesto (incluido o adicional), domicilio y total de un pedido. */
+export function orderBreakdown(o: Pick<Order, 'items' | 'delivery'> & { discount?: Discount | null; tax?: TaxConfig | null }) {
+  const subtotal = o.items.filter(i => i.status !== 'cancelled').reduce((a, i) => a + itemTotal(i), 0);
+  const d = o.discount;
+  const discount = !d ? 0 : Math.min(subtotal, d.kind === 'percent' ? Math.round((subtotal * d.value) / 100) : d.value);
+  const net = subtotal - discount;
+  const t = o.tax && o.tax.enabled && o.tax.rate > 0 ? o.tax : null;
+  const tax = !t ? 0 : t.included ? Math.round((net * t.rate) / (100 + t.rate)) : Math.round((net * t.rate) / 100);
+  const fee = o.delivery?.fee || 0;
+  return { subtotal, discount, net, tax, taxName: t?.name || '', taxRate: t?.rate || 0, taxIncluded: !!t?.included, fee, total: net + (t && !t.included ? tax : 0) + fee };
+}
+export function orderTotal(o: Pick<Order, 'items' | 'delivery'> & { discount?: Discount | null; tax?: TaxConfig | null }) {
+  return orderBreakdown(o).total;
 }
 export type Light = 'green' | 'yellow' | 'orange' | 'red';
 export const LIGHT_LABEL: Record<Light, string> = { green: 'A tiempo', yellow: 'Atención', orange: 'Demorado', red: 'Crítico' };
@@ -243,7 +285,7 @@ export function lightFor(minutes: number, t: Thresholds): Light {
 export function blocksCharge(i: Pick<OrderItem, 'status' | 'station'>) { return i.status === 'pending' && i.station !== 'direct' }
 
 /** Saldo de cada parte de una cuenta dividida y lo que no quedó asignado. */
-export function splitStatus(o: Pick<Order, 'split' | 'items' | 'delivery' | 'id'>, payments: Pick<Payment, 'orderId' | 'status' | 'amount' | 'partId' | 'lines'>[]) {
+export function splitStatus(o: Pick<Order, 'split' | 'items' | 'delivery' | 'id' | 'discount' | 'tax'>, payments: Pick<Payment, 'orderId' | 'status' | 'amount' | 'partId' | 'lines'>[]) {
   const ok = payments.filter(p => p.orderId === o.id && p.status === 'ok');
   const total = orderTotal(o), paid = ok.reduce((a, p) => a + p.amount, 0);
   const parts = (o.split?.parts || []).map(pt => {

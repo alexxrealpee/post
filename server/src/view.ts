@@ -40,6 +40,9 @@ export function buildState(r: RestaurantData, ctx: Ctx): ClientState {
     handovers: audit ? r.handovers.slice(-300) as Handover[] : [],
     ratings: p.has('reports.view') ? r.ratings.filter(x => x.at > now - 30 * 86400000) : [],
     receivables,
+    // Insumos: nombre y existencias, para mostrar qué productos alcanzan. El costo solo lo ve inventario.
+    ingredients: r.ingredients.map(i => (p.has('inventory.manage') ? i : { ...i, cost: 0 })),
+    heldSales: p.has('orders.charge') ? r.held : [],
     stockMoves: p.has('inventory.manage') ? r.stockMoves.slice(-200) : [],
     notifications: r.notifications.filter(n => n.at > now - 12 * 3600000 && (n.toEmployeeId === ctx.me.id || (n.toRole && (n.toRole === ctx.me.role || (n.toRole === 'cashier' && p.has('orders.charge')) || (n.toRole === 'kitchen' && p.has('kitchen.work')) || (n.toRole === 'owner' && (p.has('reports.view') || p.has('inventory.manage'))))))),
   };

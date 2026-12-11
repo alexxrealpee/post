@@ -17,6 +17,9 @@ export function defaultSettings(name: string): Settings {
     thresholds: { green: 10, yellow: 20, orange: 30 },
     paymentMethods: DEFAULT_METHODS.map((m, i) => ({ id: 'pm_' + i + '_' + uid(), ...m })),
     ratingTags: ['Amable', 'Rápido', 'Buena actitud', 'Explicó bien la cuenta', 'Se demoró', 'Poco amable'],
+    branch: 'Principal', nit: '', address: '', phone: '', receiptFooter: '¡Gracias por tu visita!',
+    // Impuesto al consumo: desactivado hasta que el restaurante lo configure según su régimen.
+    tax: { enabled: false, name: 'Impoconsumo', rate: 8, included: true },
   };
 }
 

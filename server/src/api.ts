@@ -31,7 +31,7 @@ const M = <T>(req: Request, fn: (r: RestaurantData, ctx: Ctx) => T) => mutate(C(
 api.get('/health', (_req, res) => res.json({ ok: true, time: Date.now(), notes: startupNotes }));
 api.get('/public/bootstrap', (_req, res) => {
   const rs = Object.values(getDB().restaurants);
-  res.json({ needsSetup: rs.length === 0, restaurants: rs.map(r => ({ id: r.id, name: r.settings.name })) });
+  res.json({ needsSetup: rs.length === 0, restaurants: rs.map(r => ({ id: r.id, name: r.settings.name, branch: r.settings.branch || '' })) });
 });
 api.post('/public/setup', wrap(req => {
   if (Object.keys(getDB().restaurants).length) throw new HttpError(403, 'ALREADY_SETUP', 'El sistema ya tiene un restaurante configurado');
@@ -45,6 +45,11 @@ api.post('/public/setup', wrap(req => {
 api.get('/public/staff/:rid', wrap(req => {
   const r = restaurant(String(req.params.rid));
   return { name: r.settings.name, staff: r.employees.filter(e => e.active).map(e => ({ id: e.id, name: e.name, role: e.role, photo: e.photo })) };
+}));
+api.get('/public/receipt/:token', wrap(req => {
+  const t = str(req.params.token, 40);
+  for (const r of Object.values(getDB().restaurants)) { const v = S.publicReceipt(r, t); if (v) return v }
+  throw new HttpError(404, 'NOT_FOUND', 'Comprobante no encontrado');
 }));
 api.post('/public/login', wrap((req, res) => {
   login(str(req.body.rid, 60), str(req.body.employeeId, 60), req.body.pin, str(req.body.terminal, 40) || 'web', req.ip || 'ip', res);
@@ -83,7 +88,20 @@ api.post('/payments/:id/verify', wrap(req => M(req, (r, c) => L.verifyLine(r, c,
 api.post('/ratings', wrap(req => M(req, (r, c) => L.rate(r, c, req.body))));
 
 // Venta rápida, división de cuenta, cierre de mesa y cuentas por cobrar
-api.post('/sales/quick', wrap(req => M(req, (r, c) => S.quickSale(r, c, req.body))));
+const discountApprover = (req: Request) => req.body?.discount && Number(req.body.discount.value) > 0 ? checkApprover(C(req), req.body.discount.approverId, req.body.discount.approverPin, 'discounts.apply').id : null;
+api.post('/sales/quick', wrap(req => { const ap = discountApprover(req); return M(req, (r, c) => S.quickSale(r, c, { ...req.body, _approver: ap })) }));
+api.post('/sales/to-order', wrap(req => { const ap = discountApprover(req); return M(req, (r, c) => S.cartToOrder(r, c, { ...req.body, _approver: ap })) }));
+api.post('/sales/held', wrap(req => M(req, (r, c) => S.holdSale(r, c, req.body))));
+api.post('/sales/held/:id/take', wrap(req => M(req, (r, c) => S.takeHeld(r, c, String(req.params.id), !!req.body?.discard))));
+api.post('/orders/:id/discount', wrap(req => {
+  const ap = Number(req.body?.value) > 0 ? checkApprover(C(req), req.body.approverId, req.body.approverPin, 'discounts.apply').id : null;
+  return M(req, (r, c) => S.applyDiscount(r, c, String(req.params.id), req.body, ap));
+}));
+api.post('/orders/:id/receipt', wrap(req => M(req, (r, c) => S.logReceipt(r, c, String(req.params.id), req.body))));
+api.post('/ingredients', wrap(req => M(req, (r, c) => S.saveIngredient(r, c, null, req.body))));
+api.put('/ingredients/:id', wrap(req => M(req, (r, c) => S.saveIngredient(r, c, String(req.params.id), req.body))));
+api.post('/ingredients/:id/move', wrap(req => M(req, (r, c) => S.moveIngredient(r, c, String(req.params.id), req.body))));
+api.put('/products/:id/recipe', wrap(req => M(req, (r, c) => S.setRecipe(r, c, String(req.params.id), req.body))));
 api.post('/orders/:id/split', wrap(req => M(req, (r, c) => S.setSplit(r, c, String(req.params.id), req.body))));
 api.delete('/orders/:id/split', wrap(req => M(req, (r, c) => S.clearSplit(r, c, String(req.params.id)))));
 api.post('/orders/:id/close', wrap(req => {
@@ -216,6 +234,8 @@ api.put('/settings', wrap(req => M(req, (r, c) => {
   if ('assignedBase' in b) s.assignedBase = int(b.assignedBase, 0, 1e9);
   if ('deliveryFee' in b) s.deliveryFee = int(b.deliveryFee, 0, 1e7);
   if ('thresholds' in b) s.thresholds = cleanThresholds(b.thresholds)!;
+  for (const k of ['branch', 'nit', 'address', 'phone', 'receiptFooter'] as const) if (k in b) (s as any)[k] = str(b[k], k === 'receiptFooter' ? 160 : 80);
+  if ('tax' in b && b.tax) s.tax = { enabled: !!b.tax.enabled, name: str(b.tax.name, 30) || 'Impuesto', rate: Math.max(0, Math.min(30, Number(b.tax.rate) || 0)), included: b.tax.included !== false };
   if ('ratingTags' in b) s.ratingTags = (b.ratingTags || []).map((t: any) => str(t, 40)).filter(Boolean).slice(0, 12);
   if ('paymentMethods' in b) {
     const kinds: PaymentKind[] = ['cash', 'debit', 'credit', 'wallet', 'transfer', 'other'];
@@ -267,7 +287,7 @@ function cleanProduct(r: RestaurantData, b: any, old?: Product): Omit<Product, '
     isCombo: !!b.isCombo, comboItems: str(b.comboItems, 200), thresholds: b.thresholds ? cleanThresholds(b.thresholds) : null,
     ryycoId: old?.ryycoId ?? (str(b.ryycoId, 60) || null), illustration: old?.illustration,
     // Las existencias solo cambian por ventas o movimientos de inventario auditados.
-    trackStock: old?.trackStock ?? false, stock: old?.stock ?? 0, lowStock: old?.lowStock ?? 5,
+    trackStock: old?.trackStock ?? false, stock: old?.stock ?? 0, lowStock: old?.lowStock ?? 5, recipe: old?.recipe ?? [],
   };
 }
 api.post('/categories', wrap(req => M(req, (r, c) => {
@@ -341,6 +361,27 @@ api.get('/audit', wrap(req => {
   return c.r.audit.filter(a => (!actor || a.actorId === actor) && (!prefix || a.action.startsWith(prefix))).slice(-lim).reverse();
 }));
 
+// Sucursales: cada una es un espacio aislado (caja, inventario, pedidos, clientes). Se crea copiando la carta y la configuración.
+api.post('/branches', wrap(req => {
+  const c = C(req); need(c, 'settings.manage');
+  if (c.me.role !== 'owner') throw new HttpError(403, 'FORBIDDEN', 'Solo el propietario crea sucursales');
+  const branch = str(req.body.branch, 60); if (!branch) throw new HttpError(400, 'NEED_NAME', 'Escribe el nombre de la sucursal');
+  const src = restaurant(c.rid);
+  if (Object.values(getDB().restaurants).some(r => r.settings.name === src.settings.name && r.settings.branch.toLowerCase() === branch.toLowerCase())) throw new HttpError(400, 'DUP', 'Ya existe una sucursal con ese nombre');
+  const nr = createRestaurant(src.settings.name);
+  mutate(nr.id, r => {
+    r.settings = { ...structuredClone(src.settings), branch, address: '', phone: '' };
+    r.categories = structuredClone(src.categories);
+    r.products = structuredClone(src.products).map(p => ({ ...p, stock: 0 }));
+    r.ingredients = structuredClone(src.ingredients).map(i => ({ ...i, stock: 0 }));
+    const me = structuredClone(src.employees.find(e => e.id === c.me.id)!);
+    r.employees = [me]; r.secrets = { [me.id]: structuredClone(src.secrets[me.id]) };
+    audit(r, c.me.id, 'branch.create', 'restaurant', r.id, { from: c.rid, branch });
+  });
+  mutate(c.rid, r => audit(r, c.me.id, 'branch.create', 'restaurant', nr.id, { branch }));
+  return { id: nr.id, branch };
+}));
+
 // ---------------- utilidades de creación ----------------
 export function createRestaurant(name: string) {
   return mutateGlobal(d => {
@@ -348,7 +389,7 @@ export function createRestaurant(name: string) {
     const r: RestaurantData = {
       id, createdAt: Date.now(), rev: 1, settings: defaultSettings(name), employees: [], secrets: {}, floors: [defaultFloor()],
       categories: [], products: [], customers: [], orders: [], tickets: [], payments: [], refunds: [], shifts: [], handovers: [],
-      ratings: [], audit: [], notifications: [], receivables: [], stockMoves: [], seq: { order: 0, ticket: 0 }, idem: {},
+      ratings: [], audit: [], notifications: [], receivables: [], stockMoves: [], ingredients: [], held: [], seq: { order: 0, ticket: 0 }, idem: {},
     };
     d.restaurants[id] = r; return r;
   });
