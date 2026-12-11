@@ -1,60 +1,159 @@
-# Sistema POS · Mesas y pedidos (demo)
+# RYYCO POS
 
-Demo de un sistema de toma de pedidos para restaurante, pensado para probarlo en el local antes de integrarlo a RYYCO. Viene cargado con un restaurante de pollo de ejemplo, **«Pollo Crocante»** (nombre ficticio).
+Sistema de punto de venta para restaurantes: salón con mesas, pedidos de mesa, mostrador, para llevar y domicilio, comandas a cocina por producto, pantalla de cocina, caja con arqueo ciego, pagos mixtos y panel del negocio.
 
-## Dueño del restaurante
+Es un **producto mínimo viable** para validar en un restaurante real antes de integrarlo a RYYCO. La versión anterior, la demo de un solo archivo, sigue disponible en `legacy-demo.html`.
 
-Arriba de la pantalla de ingreso está **Dueño del restaurante** (PIN de demo **1234**). El dueño no maneja caja: configura el negocio desde su **Panel del dueño**:
+## Cómo se ejecuta
 
-- **Resumen:** ventas de hoy, mesas con pedido, calificación del día y estado de la caja.
-- **Cajeros:** crea el perfil de cada cajero con su PIN, le cambia el PIN o lo quita. También los meseros.
-- **Caja:** la base con la que debe arrancar la caja (al abrir, el cajero cuenta billetes y monedas y el sistema le dice si coincide) y los métodos de pago que se aceptan.
-- **Carta, Pisos y plano del salón**, y **Restaurante** (nombre, PIN del dueño, borrar datos del demo).
-- Solo el dueño ve calificaciones, ajustes y la edición del plano; los cajeros atienden, cobran y abren o cierran caja.
+Requisitos: Node.js 20 o más reciente.
 
-## Ingreso de demo
+```bash
+npm install
+npm run build          # compila la aplicación web (web/dist)
+npm start              # servidor en http://localhost:8787
+```
 
-Cada usuario entra con su PIN y queda a cargo de la caja: lo que cobre y las calificaciones que reciba quedan a su nombre.
+La primera vez que se abre aparece el asistente **«Configura tu restaurante»**. Ahí se crean:
 
-| Usuario | PIN  |
-|---------|------|
-| Alex    | 4321 |
-| Angie   | 4321 |
-| Diego   | 4321 |
+- el restaurante;
+- la cuenta del propietario con su PIN.
 
-Los cajeros y sus PIN los crea y cambia el dueño en **Panel del dueño → Cajeros**.
+Después, desde **Empleados**, el propietario crea los cajeros, los meseros y la cocina.
 
-## Apertura, cierre y entrega de caja
+### Datos de demostración (opcional)
 
-- **Billetes y monedas.** Todo el efectivo se cuenta por denominación en pesos colombianos: billetes de $ 100.000, 50.000, 20.000, 10.000, 5.000, 2.000 y 1.000, y monedas de $ 1.000, 500, 200, 100 y 50. Se toca + / − o se escribe la cantidad, y el total se suma solo.
-- **Abrir caja.** Al entrar, si la caja está cerrada, se abre contando los billetes y monedas de la base. Solo quien abrió la caja puede cobrar; los demás pueden tomar pedidos.
-- **Cerrar caja.** Desde el botón «Caja»: muestra la base, las ventas por método de pago (Efectivo, Nequi, Daviplata, Tarjeta), el total y el efectivo que debe haber. Se cuentan los billetes y monedas de la caja y el sistema dice si cuadra, sobra o falta.
-- **Entregar el turno.** Al cerrar se elige a quién se entrega la caja y qué billetes y monedas se le dejan (por ejemplo, Alex le entrega 4 billetes de $ 10.000, 3 de $ 5.000 y 10 monedas de $ 500 a Angie). Cuando Angie entra, ya le aparecen cargados; los cuenta, corrige si algo no coincide y abre su caja con esa base.
-- **Horario de ingreso.** Cada ingreso y salida queda registrado con la hora y el tiempo en turno.
-- En «Caja» se ven la caja abierta, los últimos cierres y entregas, y el horario de ingreso.
+Crea «Pollo Crocante (demo)» con la carta, las mesas y los empleados de ejemplo:
 
-## Qué hace
+```bash
+DEMO_PIN=4321 OWNER_PIN=1234 npm run seed:demo -w server
+```
 
-- **Plano del local por pisos.** Arranca con un piso (mesas, sillas, caja, cocina, baño, entrada y escalera) y se agregan todos los pisos que se quiera desde «Editar plano» (+ Piso) o en **Ajustes → Pisos**, donde también se renombran (por ejemplo «Terraza»). Para quitar un piso: en «Editar plano», botón **Quitar este piso** (pide confirmación), o en Ajustes → Pisos con **Quitar**. No deja quitar el último piso ni uno con un pedido abierto.
-- **Editar plano.** Se arrastra cada mesa a su lugar real; se cambia número, puestos y forma (redonda, cuadrada, larga). Se puede subir una foto del piso como fondo.
-- **Carta con imágenes.** Pollo, Combos, Adicionales, Bebidas y Postres, cada producto con su ilustración. En **Ajustes → Carta** se le pone la foto real a cada producto y se agregan o quitan productos.
-- **Pedido en caja.** Al tocar la caja en el plano se toma un pedido directo en caja (para llevar o del mostrador), con la misma carta y el mismo cobro.
-- **Tomar el pedido.** Al tocar una mesa se abre la carta con buscador. Al agregar comida aparece «¿Y para tomar?» con las bebidas a un toque. Notas por producto y botón «Enviar a cocina».
-- **Cobrar.** Método de pago (Efectivo, Nequi, Daviplata, Tarjeta); cobra el usuario que ingresó.
-- **Calificar la atención en caja.** Después de pagar, el cliente califica de 1 a 5 estrellas, con etiquetas rápidas y comentario. «Calificaciones» muestra promedio, cobros y ventas por usuario de caja.
+- Los PIN **no están en el repositorio**. Si no se pasan las variables, el script genera PIN al azar y los muestra una sola vez.
+- En la base de datos solo queda la huella cifrada (scrypt con sal por empleado).
 
-## En el celular
+### Desarrollo
 
-- Las mesas salen en tarjetas grandes (Lista) o en el plano ajustado a la pantalla (Plano).
-- Barra de abajo: Mesas, Pedido caja, Turno y Más (calificaciones, ajustes, editar plano, salir).
-- En el pedido, la carta ocupa la pantalla; «Ver pedido» muestra lo que lleva la mesa, con Enviar a cocina y Cobrar siempre a mano.
+```bash
+npm run dev -w server   # API con recarga automática (puerto 8787)
+npm run dev -w web      # interfaz con Vite (puerto 5173, reenvía /api al servidor)
+npm test                # 12 pruebas de escenarios contra la API real
+npm run typecheck
+```
 
-## Cómo probarlo
+### Variables de entorno
 
-Abrir `index.html` en el navegador (celular, tablet o computador). No necesita instalación ni servidor.
+Las variables están en `.env.example`. Configúralas en el panel del hosting o expórtalas antes de `npm start`.
 
-## Limitaciones del demo
+| Variable | Para qué |
+|---|---|
+| `PORT` | Puerto HTTP (por defecto 8787). |
+| `POS_DATA_DIR` | Carpeta de la base JSON, las copias de seguridad y las imágenes. **Debe estar en un disco persistente.** |
+| `POS_TZ` | Zona horaria de los reportes (por defecto `America/Bogota`). |
+| `POS_TRUST_PROXY` | `1` si hay un proxy delante (Nginx, Hostinger, Render), para registrar la IP real en los bloqueos por intentos. |
 
-- El PIN es solo para el demo: está dentro de la página y no protege datos reales.
-- Los datos (plano, pedidos, calificaciones, fotos) se guardan solo en el navegador del aparato donde se abre (`localStorage`). Para que varios usuarios trabajen desde varios aparatos hace falta una base de datos compartida; eso llega con la integración a RYYCO.
-- Carta, precios, ilustraciones y equipo son de ejemplo.
+## Arquitectura
+
+```
+shared/   Tipos y reglas comunes (roles, permisos, estados, semáforo, denominaciones COP)
+server/   Node + Express: base JSON, sesiones, permisos, lógica, tiempo real, reportes
+web/      React + TypeScript + Vite: interfaz para escritorio, tableta y celular
+```
+
+**Toda regla de negocio se valida en el servidor.** La interfaz solo oculta lo que no corresponde; el servidor rechaza la acción aunque alguien llame la API directamente. Algunos ejemplos:
+
+- **Arqueo ciego.** El servidor nunca envía al cajero la base esperada, el efectivo esperado, las diferencias ni los conteos de otros cajeros (`server/src/view.ts`). Al registrar un conteo, el cajero solo recibe «Tu arqueo de caja ha sido registrado correctamente».
+- **Bloqueo de cobro.** No se puede cobrar si hay productos de cocina o bar sin enviar. El error es `PENDING_KITCHEN` y lleva el mensaje del documento.
+- **Comandas adicionales.** Un producto agregado después del envío va en una línea nueva. La comanda adicional lleva solo lo nuevo y lo ya enviado no se toca.
+- **Cancelar algo ya enviado.** Exige el permiso de cancelar y un motivo. Genera una comanda de cancelación que cocina debe marcar «Enterado».
+- **Pagos sin duplicar.** Cada cobro lleva una clave única (`idempotencyKey`): un doble clic o un reintento devuelve el mismo pago. Las escrituras son atómicas, así que dos cajeros no pueden cobrar el mismo saldo.
+- **Pagos electrónicos.** Débito, crédito, Nequi, Daviplata y transferencia quedan **por verificar**. No se suman al efectivo esperado; un administrador los verifica en «Turnos y arqueos».
+- **Correcciones de arqueo.** Solo con el permiso de auditoría de caja y con motivo. Se guarda el valor anterior y queda en la auditoría.
+
+### Seguridad
+
+- **PIN.** Se guardan con scrypt y sal por empleado. Tras 5 intentos fallidos la cuenta se bloquea durante 5 minutos, y el bloqueo crece si se repite. También hay un límite de 25 fallos cada 15 minutos por IP.
+- **Sesión.** Va en una cookie `httpOnly` con `SameSite=Strict` que dura 14 horas. En el servidor solo se guarda la huella de la sesión.
+- **Protección de cambios.** Toda acción que modifica datos exige la cabecera `X-POS`.
+- **Restaurantes.** Cada restaurante está aislado: el restaurante se toma de la sesión, nunca de la URL.
+- **Auditoría.** Queda registro de inicios de sesión, intentos fallidos, intentos sin permiso, cobros, anulaciones, reembolsos, aperturas, cierres, correcciones de caja y cambios de carta, empleados y configuración.
+- **Imágenes.** Se guardan como archivos aparte, fuera de la base de datos, y solo se sirven a sesiones del mismo restaurante.
+
+### Base de datos JSON
+
+La base es `data/db.json`:
+
+- **Escritura atómica.** El archivo se escribe en uno temporal, se sincroniza (`fsync`) y luego se renombra, para que un corte de luz no deje el archivo a medias.
+- **Copias.** Se hace una copia de seguridad cada hora y se conservan las últimas 48. Si el archivo principal está dañado, el sistema arranca desde la copia más reciente.
+- **Reversión.** Cada operación se aplica completa o se revierte.
+- **Forma.** Las colecciones tienen la misma forma que tendrán en Firestore u otra base de datos, para facilitar la migración.
+
+### Tiempo real
+
+- Cada cambio incrementa la versión del restaurante y el servidor la avisa por **Server-Sent Events** (`/api/stream`).
+- Al recibir el aviso, cada dispositivo pide su estado ya filtrado según su cargo.
+- Si se pierde la conexión, aparece el aviso «Sin conexión» y el dispositivo se reconecta solo.
+- Hay además una consulta de respaldo cada 60 segundos.
+
+## Roles
+
+| Cargo | Puede |
+|---|---|
+| Propietario | Todo |
+| Administrador | Todo menos administrar empleados y la configuración general |
+| Cajero | Tomar pedidos, cobrar, operar su caja, crear clientes |
+| Mesero | Tomar pedidos de sus mesas y crear clientes |
+| Cocina | Pantalla de cocina |
+
+El propietario puede dar o quitar permisos sueltos a cada persona. El mesero queda asignado según quién toma el pedido; si lo abre otro cargo, debe elegir al mesero explícitamente. Nunca se asigna uno por defecto.
+
+## Pruebas
+
+`server/test/scenarios.test.ts` prueba contra la API real, con varios dispositivos a la vez:
+
+| Escenario del documento | Cómo se prueba |
+|---|---|
+| 1, 2, 6. Mesero y cajero en tiempo real, sin perder datos | Tres dispositivos agregan productos al mismo pedido a la vez; cocina recibe el aviso por SSE |
+| 3, 4, 5. Producto después del envío | Bloqueo del cobro, comanda adicional solo con lo nuevo, cancelación con motivo y comanda de cancelación |
+| 7, 8, 9. Arqueo ciego y entrega de turno | La respuesta no trae valores; el que recibe no ve cuánto entregaron; el dueño ve esperado y diferencias; una corrección sin permiso se rechaza |
+| 10, 11. Pago mixto, débito y crédito | Efectivo + débito con referencia y cambio, crédito distinto de débito, pago electrónico sin verificar |
+| 12. Tipos de pedido | Mesa, mostrador, para llevar y domicilio, varios abiertos a la vez; domicilio exige cliente; mesa exige mesero |
+| 13. Personalización | Empleados, carta y clientes creados por el dueño; el PIN no viaja ni se guarda en texto plano |
+| 14. Plano | Un piso nuevo y una mesa movida se ven desde otro dispositivo |
+| 16. Persistencia | Recarga del archivo y copia de seguridad |
+| 17. Permisos | Mesero y cajero reciben 403 en reportes, configuración, auditoría y empleados; sin sesión, 401; sin cabecera, 403 |
+| 18. Sin pagos duplicados | Doble clic con la misma clave; dos cajeros cobrando el mismo pedido |
+| Seguridad | Bloqueo tras 5 PIN incorrectos |
+| Panel | Indicadores calculados con los pedidos registrados y exportación CSV |
+
+Además se probó la interfaz con Playwright, en escritorio y celular y en tema claro y oscuro:
+
+- el flujo mesero → cocina → comanda adicional → bloqueo de cobro → pago mixto → calificación;
+- la edición del plano vista desde otro celular;
+- la entrega de caja entre dos cajeros con conteos distintos;
+- el asistente de primera configuración.
+
+## Limitaciones conocidas (antes de producción)
+
+1. **Base JSON.** Sirve para validar con un restaurante y algunos dispositivos. Todo vive en un solo proceso, que debe ser uno solo: no se pueden levantar varias copias del servidor. Para varios restaurantes o mucho volumen hay que migrar a una base de datos (ver abajo).
+2. **Sin trabajo sin internet.** Si se cae la conexión, la interfaz lo avisa pero no guarda pedidos para enviarlos después.
+3. **Pagos electrónicos manuales.** No hay integración con datáfonos, Nequi ni bancos: se registran a mano y quedan por verificar.
+4. **No es factura electrónica.** El comprobante es de pago; la facturación DIAN no está incluida.
+5. **Sin impresora de comandas.** El comprobante se imprime desde el navegador; no hay impresión directa a impresoras térmicas de cocina.
+6. **Sincronización con RYYCO preparada, no conectada.** Productos y clientes tienen el campo `ryycoId`, pero no hay credenciales ni conexión configuradas. No se simula ninguna sincronización.
+7. **Hosting.** Necesita Node.js y un disco persistente: Hostinger con Node.js, un VPS o Render con disco. Un hosting solo de archivos estáticos no sirve.
+
+## Migración a una base de datos estructurada
+
+1. Implementar `load`, `mutate` y `restaurant` de `server/src/store.ts` sobre Firestore o PostgreSQL, usando transacciones en `mutate`.
+2. Llevar cada colección de `RestaurantData` a su propia colección o tabla, con `restaurantId`.
+3. Cambiar el aviso de tiempo real por los listeners de Firestore o por `LISTEN/NOTIFY`.
+4. Migrar con un script que lea `data/db.json`.
+
+Las rutas, la lógica y la interfaz no cambian.
+
+## Pasos pendientes para conectar con RYYCO
+
+1. Definir el endpoint y las credenciales de la API de RYYCO, guardadas en variables de entorno y nunca en el repositorio.
+2. Importar la carta de RYYCO, vinculando por `ryycoId` para no duplicar productos.
+3. Enviar a RYYCO los pedidos de domicilio y recibir sus actualizaciones de estado.
