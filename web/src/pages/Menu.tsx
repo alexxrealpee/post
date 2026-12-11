@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import { Plus, Pencil, Trash2, ArrowUp, ArrowDown } from 'lucide-react';
+import { Plus, Pencil, Trash2, ArrowUp, ArrowDown, Sparkles } from 'lucide-react';
 import { money, type Category, type Product, type Station, type Thresholds } from '@pos/shared';
 import { useStore } from '../store';
-import { Modal, PhotoPicker, ProductArt, MoneyInput, Toggle } from '../ui';
+import { Modal, PhotoPicker, ProductArt, MoneyInput, Toggle, useToast } from '../ui';
 
 const STATION: Record<Station, string> = { kitchen: 'Cocina', bar: 'Bar', direct: 'Entrega directa (no va a cocina)' };
 
 export default function MenuPage() {
   const { s, act } = useStore();
+  const toast = useToast();
   const [cat, setCat] = useState<string>('all');
   const [ep, setEp] = useState<Partial<Product> | null>(null);
   const [ec, setEc] = useState<Partial<Category> | null>(null);
@@ -19,6 +20,7 @@ export default function MenuPage() {
           <button className={cat === 'all' ? 'on' : ''} onClick={() => setCat('all')}>Todo · {s.products.length}</button>
           {s.categories.map(c => <button key={c.id} className={cat === c.id ? 'on' : ''} onClick={() => setCat(c.id)}>{c.name} · {s.products.filter(p => p.categoryId === c.id).length}</button>)}
         </div>
+        <button className="btn ghost" title="Agrega productos, combos, bebidas, insumos y recetas de un asadero de pollo. No borra ni duplica lo que ya tienes." onClick={async () => { const r = await act('POST', '/demo/menu'); if (r) toast(r.products ? `Se agregaron ${r.products} productos de ejemplo` : 'La carta de ejemplo ya estaba cargada', 'ok') }}><Sparkles size={16} />Carta de ejemplo</button>
         <button className="btn" onClick={() => setEc({ name: '', station: 'kitchen', thresholds: null })}><Plus size={16} />Categoría</button>
         <button className="btn primary" disabled={!s.categories.length} onClick={() => setEp({ categoryId: cat !== 'all' ? cat : s.categories[0]?.id, available: true, variants: [], addons: [], price: 0 })}><Plus size={16} />Producto</button>
       </div>
@@ -29,7 +31,7 @@ export default function MenuPage() {
           <button className="btn sm" onClick={() => setEc(c)}><Pencil size={14} />Editar</button>
           <button className="btn sm danger" onClick={() => confirm(`¿Eliminar la categoría ${c.name}?`) && act('DELETE', `/categories/${c.id}`, undefined, 'Categoría eliminada').then(r => r && setCat('all'))}><Trash2 size={14} /></button></div>
       ) })()}
-      {s.categories.length === 0 && <div className="card empty">Crea primero una categoría (por ejemplo «Platos fuertes» o «Bebidas»).</div>}
+      {s.categories.length === 0 && <div className="card empty">Crea primero una categoría (por ejemplo «Platos fuertes» o «Bebidas»), o toca «Carta de ejemplo» para simular un asadero de pollo.</div>}
       <div className="card scroll-x" style={{ padding: 0 }}>
         <table className="table">
           <thead><tr><th style={{ width: 64 }} /><th>Producto</th><th>Categoría</th><th className="right">Precio</th><th>Disponible</th><th /></tr></thead>

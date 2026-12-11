@@ -88,7 +88,7 @@ function PinPad({ who, rid, onBack, onOk }: { who: Staff; rid: string; onBack: (
 }
 
 function Setup({ onDone }: { onDone: (id: string) => void }) {
-  const [f, setF] = useState({ restaurantName: '', ownerName: '', pin: '', pin2: '' }); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
+  const [f, setF] = useState({ restaurantName: '', ownerName: '', pin: '', pin2: '', demoMenu: true }); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
   const ok = f.restaurantName.trim() && f.ownerName.trim() && /^\d{4,6}$/.test(f.pin) && f.pin === f.pin2;
   return (
     <form className="col gap12" onSubmit={async e => {
@@ -103,6 +103,7 @@ function Setup({ onDone }: { onDone: (id: string) => void }) {
         <label className="field"><span>PIN (4 a 6 números)</span><input className="input mono" type="password" inputMode="numeric" value={f.pin} onChange={e => setF({ ...f, pin: e.target.value.replace(/\D/g, '').slice(0, 6) })} /></label>
         <label className="field"><span>Repite el PIN</span><input className="input mono" type="password" inputMode="numeric" value={f.pin2} onChange={e => setF({ ...f, pin2: e.target.value.replace(/\D/g, '').slice(0, 6) })} /></label>
       </div>
+      <label className="check small"><input type="checkbox" checked={f.demoMenu} onChange={e => setF({ ...f, demoMenu: e.target.checked })} />Cargar carta de ejemplo de asadero de pollo (productos, combos, bebidas, insumos y recetas para simular la operación)</label>
       {f.pin2 && f.pin !== f.pin2 && <div className="small" style={{ color: 'var(--bad)' }}>Los PIN no coinciden</div>}
       {msg && <div className="banner bad">{msg}</div>}
       <button className="btn primary lg" disabled={!ok || busy}>{busy && <Loader2 className="spin" size={16} />}Crear restaurante</button>

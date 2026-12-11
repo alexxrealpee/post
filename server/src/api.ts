@@ -13,6 +13,7 @@ import { checkApprover } from './auth.js';
 import { buildState } from './view.js';
 import { report, exportCsv } from './reports.js';
 import { defaultSettings, defaultFloor } from './defaults.js';
+import { loadDemoMenu } from './demo.js';
 
 export const api = express.Router();
 api.use(express.json({ limit: '4mb' }));
@@ -39,7 +40,10 @@ api.post('/public/setup', wrap(req => {
   if (!name || !owner) throw new HttpError(400, 'NEED_DATA', 'Escribe el nombre del restaurante y del propietario');
   if (!validPinFormat(pin)) throw new HttpError(400, 'BAD_PIN', 'El PIN debe tener de 4 a 6 números');
   const r = createRestaurant(name);
-  mutate(r.id, rr => { const id = addEmployee(rr, { name: owner, role: 'owner' }, pin); audit(rr, id, 'restaurant.setup', 'restaurant', rr.id) });
+  mutate(r.id, rr => {
+    const id = addEmployee(rr, { name: owner, role: 'owner' }, pin); audit(rr, id, 'restaurant.setup', 'restaurant', rr.id);
+    if (req.body.demoMenu) loadDemoMenu(rr, id);
+  });
   return { ok: true, restaurantId: r.id };
 }));
 api.get('/public/staff/:rid', wrap(req => {
@@ -272,6 +276,9 @@ api.put('/floors', wrap(req => M(req, (r, c) => {
   if (busy) throw new HttpError(400, 'TABLE_BUSY', `No puedes quitar una mesa con pedido abierto (pedido #${busy.number})`);
   r.floors = floors; audit(r, c.me.id, 'floor.update', 'floors', r.id, { floors: floors.length }); return { ok: true };
 })));
+
+// Carta de ejemplo (asadero de pollo): solo agrega lo que falta.
+api.post('/demo/menu', wrap(req => M(req, (r, c) => { if (!can(c, 'menu.manage')) need(c, 'settings.manage'); return loadDemoMenu(r, c.me.id) })));
 
 // Carta
 function cleanProduct(r: RestaurantData, b: any, old?: Product): Omit<Product, 'id'> {

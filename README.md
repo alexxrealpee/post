@@ -21,6 +21,22 @@ La primera vez que se abre aparece el asistente **«Configura tu restaurante»**
 
 Después, desde **Empleados**, el propietario crea los cajeros, los meseros y la cocina.
 
+### Carta de ejemplo (asadero de pollo)
+
+Para simular la operación de un restaurante hay una carta de ejemplo de asadero de pollo. Se carga de dos formas:
+
+- marcando la casilla en el asistente de primera configuración;
+- con el botón **«Carta de ejemplo»** en Inventarios → Productos y carta.
+
+Incluye:
+
+- 1/4, 1/2 y pollo entero, alitas, pechuga y sándwich de pollo;
+- combos personal, pareja, familiar e infantil;
+- acompañamientos, bebidas con existencias y postres;
+- insumos con recetas: los cuartos de pollo, la papa y las arepas se descuentan solos con cada venta.
+
+Solo agrega lo que falta: no borra ni duplica productos.
+
 ### Datos de demostración (opcional)
 
 Crea «Pollo Crocante (demo)» con la carta, las mesas y los empleados de ejemplo:
