@@ -28,7 +28,21 @@ export interface RestaurantData {
 export interface Session { rid: string; employeeId: string; createdAt: number; expiresAt: number; terminal: string; ip: string }
 export interface DB { version: 1; restaurants: Record<string, RestaurantData>; sessions: Record<string, Session>; ipFails: Record<string, { n: number; until: number }> }
 
-export const DATA_DIR = path.resolve(process.env.POS_DATA_DIR || path.join(process.cwd(), 'data'));
+/**
+ * Carpeta de datos. Si la de POS_DATA_DIR no se puede crear o escribir (ruta mal escrita, sin permisos),
+ * se usa ./data y queda un aviso en el registro, en vez de que el servidor no arranque.
+ */
+function pickDataDir() {
+  const wanted = path.resolve(process.env.POS_DATA_DIR || path.join(process.cwd(), 'data'));
+  try { fs.mkdirSync(wanted, { recursive: true }); fs.accessSync(wanted, fs.constants.W_OK); return wanted }
+  catch (e: any) {
+    const fallback = path.resolve(process.cwd(), 'data');
+    console.warn(`Aviso: no se pudo usar POS_DATA_DIR=${wanted} (${e?.code || e}). Se usa ${fallback}.`);
+    fs.mkdirSync(fallback, { recursive: true });
+    return fallback;
+  }
+}
+export const DATA_DIR = pickDataDir();
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const BACKUP_DIR = path.join(DATA_DIR, 'backups');
 export const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
